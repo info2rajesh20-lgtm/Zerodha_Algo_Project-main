@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Broker — Zerodha Trading Agent</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0a0e17;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+        .card{background:#131722;border:1px solid #1e2433;border-radius:16px;padding:40px 36px;width:100%;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+        .hdr{text-align:center;margin-bottom:28px}
+        .hdr h1{font-size:20px;color:#fff;font-weight:700}
+        .hdr p{color:#8a8f9e;font-size:13px;margin-top:6px}
+
+        /* Step indicator */
+        .steps{display:flex;gap:0;justify-content:center;margin-bottom:28px}
+        .st{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#4a4f5e}
+        .st .dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:#1e2433;color:#6b7280}
+        .st.done .dot{background:#2e7d32;color:#fff}
+        .st.active .dot{background:#1a73e8;color:#fff}
+        .st.active{color:#e0e0e0}
+        .st + .st::before{content:'';display:block;width:30px;height:2px;background:#1e2433;margin:0 6px;flex-shrink:0}
+        .st.done + .st::before{background:#2e7d32}
+
+        /* Dropdown */
+        .form-label{display:block;font-size:12px;font-weight:600;color:#8a8f9e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+        .select-wrap{position:relative}
+        .form-select{width:100%;padding:14px 40px 14px 14px;background:#0d1017;border:1px solid #2a2f3e;border-radius:8px;color:#fff;font-size:15px;appearance:none;outline:none;cursor:pointer;transition:border .2s}
+        .form-select:focus{border-color:#1a73e8}
+        .select-wrap::after{content:'▾';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#6b7280;pointer-events:none}
+        .form-select option{background:#131722;color:#e0e0e0}
+
+        /* Broker info */
+        .broker-info{margin-top:18px;padding:16px;background:#0d1017;border:1px solid #1e2433;border-radius:10px;display:none}
+        .broker-info.visible{display:block}
+        .bi-name{font-size:16px;font-weight:600;color:#fff;margin-bottom:6px}
+        .bi-fields{font-size:13px;color:#8a8f9e}
+        .bi-fields span{display:inline-block;background:#1e2433;padding:3px 10px;border-radius:4px;margin:3px 3px 0 0;font-size:12px;color:#aab}
+
+        /* Buttons */
+        .btn-row{margin-top:24px;display:flex;gap:10px}
+        .btn{flex:1;padding:13px 0;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:all .2s;text-align:center}
+        .btn-primary{background:#1a73e8;color:#fff}
+        .btn-primary:hover{background:#1565c0}
+        .btn-primary:disabled{background:#1e2433;color:#555;cursor:not-allowed}
+        .btn-outline{background:transparent;border:1px solid #2a2f3e;color:#8a8f9e}
+        .btn-outline:hover{border-color:#c62828;color:#ef5350}
+
+        .msg{padding:12px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+        .msg.error{display:block;background:rgba(198,40,40,.15);border:1px solid #c62828;color:#ef5350}
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="steps">
+        <div class="st done"><span class="dot">✓</span> Login</div>
+        <div class="st active"><span class="dot">2</span> Broker</div>
+        <div class="st"><span class="dot">3</span> Connect</div>
+    </div>
+
+    <div class="hdr">
+        <h1>Select Your Stock Broker</h1>
+        <p>Choose the broker you want to trade with</p>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <div class="form-label">Stock Broker</div>
+    <div class="select-wrap">
+        <select class="form-select" id="sel-broker">
+            <option value="">— Select a broker —</option>
+        </select>
+    </div>
+
+    <div class="broker-info" id="broker-info">
+        <div class="bi-name" id="bi-name"></div>
+        <div class="bi-fields">Required: <span id="bi-fields"></span></div>
+    </div>
+
+    <div class="btn-row">
+        <button class="btn btn-outline" id="btn-back-dash" style="display:none">← Dashboard</button>
+        <button class="btn btn-outline" id="btn-logout">Logout</button>
+        <button class="btn btn-primary" id="btn-continue" disabled>Continue →</button>
+    </div>
+</div>
+
+<script>
+(function(){
+    const $ = s => document.querySelector(s);
+    let brokers = [];
+    let selected = null;
+
+    function setMsg(text,type){
+        const m=$('#msg');m.className='msg';
+        if(text){m.textContent=text;m.classList.add(type||'error');}
+    }
+
+    async function loadBrokers(){
+        try{
+            const res = await fetch('/api/auth/brokers', { cache: 'no-store' });
+            const data = await res.json();
+            brokers = data.data || [];
+            const sel = $('#sel-broker');
+            brokers.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b.id;
+                opt.textContent = b.name;
+                sel.appendChild(opt);
+            });
+        }catch(e){
+            setMsg('Failed to load broker list','error');
+        }
+    }
+
+    $('#sel-broker').addEventListener('change', e => {
+        const id = e.target.value;
+        selected = brokers.find(b => b.id === id) || null;
+        const info = $('#broker-info');
+        if(selected){
+            info.classList.add('visible');
+            $('#bi-name').textContent = selected.name;
+            $('#bi-fields').innerHTML = selected.login_fields.map(f =>
+                `<span>${f.replace('_',' ').toUpperCase()}</span>`
+            ).join('');
+            $('#btn-continue').disabled = false;
+        }else{
+            info.classList.remove('visible');
+            $('#btn-continue').disabled = true;
+        }
+    });
+
+    $('#btn-continue').addEventListener('click', async () => {
+        if(!selected) return;
+        try{
+            const res = await fetch('/api/auth/select-broker', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                cache: 'no-store',
+                body: JSON.stringify({broker: selected.id})
+            });
+            const data = await res.json();
+            if(data.status === 'success'){
+                window.location.href = data.next || '/broker-login';
+            }else{
+                setMsg(data.message,'error');
+            }
+        }catch(e){
+            setMsg('Network error','error');
+        }
+    });
+
+    $('#btn-logout').addEventListener('click', () => {
+        window.location.href = '/logout';
+    });
+
+    // Show "Back to Dashboard" if user is switching brokers (already connected)
+    fetch('/api/auth/session', { cache: 'no-store' }).then(r=>r.json()).then(d=>{
+        if(d.broker_connected){
+            const bb = $('#btn-back-dash');
+            bb.style.display = '';
+            bb.addEventListener('click', () => { window.location.href = '/'; });
+        }
+    }).catch(()=>{});
+
+    loadBrokers();
+})();
+</script>
+</body>
+</html>

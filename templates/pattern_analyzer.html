@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock & Crypto Pattern Analyzer</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        body { background: #f4f8fb; font-family: 'Segoe UI', Arial, sans-serif; margin: 0; }
+        .container { max-width: 1100px; margin: 30px auto; padding: 0 16px; }
+        .card { background: #fff; border: 2px solid #1976d2; border-radius: 14px; box-shadow: 0 2px 16px rgba(25,118,210,0.07); padding: 22px 26px; margin-bottom: 18px; }
+        .analyze-btn { background: #1976d2; color: #fff; border: none; border-radius: 6px; padding: 10px 22px; font-size: 16px; cursor: pointer; }
+        .analyze-btn:disabled { background: #b0b0b0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #1976d2; color: #fff; }
+        .dropdown { padding: 8px 12px; font-size: 16px; border-radius: 6px; border: 1px solid #1976d2; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h2>Stock & Crypto Pattern Analyzer</h2>
+            <label for="asset-type">Select Asset Type:</label>
+            <select id="asset-type" class="dropdown">
+                <option value="stock">Stocks (NSE)</option>
+                <option value="crypto">Crypto (Top 100)</option>
+            </select>
+            <button class="analyze-btn" id="analyze-btn">Analyze</button>
+        </div>
+        <div class="card" id="results-card" style="display:none;">
+            <h3>Analysis Results</h3>
+            <div id="results-table"></div>
+        </div>
+    </div>
+    <script src="/static/js/pattern_analyzer.js"></script>
+</body>
+</html>

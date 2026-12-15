@@ -1,0 +1,23 @@
+{
+  "name": "zerodha-trading-agent-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor wrapper for the Zerodha Trading Agent web app.",
+  "scripts": {
+    "cap:sync": "npx cap sync",
+    "cap:add:android": "npx cap add android",
+    "cap:add:ios": "npx cap add ios",
+    "cap:copy": "npx cap copy",
+    "open:android": "npx cap open android",
+    "open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3",
+    "@capacitor/ios": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3",
+    "typescript": "5.9.3"
+  }
+}

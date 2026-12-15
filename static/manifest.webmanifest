@@ -1,0 +1,19 @@
+{
+  "name": "Zerodha Trading Agent",
+  "short_name": "Trading Agent",
+  "description": "Installable mobile dashboard for stock analysis, holdings, scanners, and trade workflows.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#0f5bd8",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/img/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

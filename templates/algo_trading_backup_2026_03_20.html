@@ -1,0 +1,23 @@
+<!-- Backup of algo_trading.html as of 2026-03-20 -->
+
+{% extends "dashboard.html" %}
+{% block content %}
+<div class="algo-trading-container">
+    <h2>Algo Trading Strategy: Moving Average Crossover</h2>
+    <div class="algo-form-section">
+        <label for="stock-search">Stock Search:</label>
+        <input type="text" id="stock-search" name="stock-search" placeholder="Type stock name or code..." autocomplete="off">
+        <div id="autocomplete-list" class="autocomplete-items"></div>
+        <button id="analyze-btn">Analyze</button>
+    </div>
+    <div id="algo-error" class="algo-error"></div>
+    <div id="algo-summary" class="algo-summary" style="display:none;"></div>
+    <div id="algo-chart-container" class="algo-chart-container" style="display:none;">
+        <canvas id="algo-chart"></canvas>
+    </div>
+</div>
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/algo_trading.js"></script>
+{% endblock %}

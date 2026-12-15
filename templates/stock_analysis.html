@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Analysis - Zerodha Trading Agent</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ---- layout ---- */
+        .sa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+        .sa-full { grid-column: 1 / -1; }
+        @media (max-width: 1100px) { .sa-grid { grid-template-columns: 1fr; } }
+
+        /* ---- cards ---- */
+        .sa-card { background: var(--card-background, #ffffff); border-radius: 10px; padding: 22px 24px; border: 1px solid var(--border-color, #e0e0e0); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .sa-card h3 { margin: 0 0 16px; font-size: 16px; color: var(--text-primary, #212121); display: flex; align-items: center; gap: 8px; font-weight: 700; }
+
+        /* ---- summary row ---- */
+        .sa-summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+        .sa-kpi { flex: 1; min-width: 140px; background: var(--card-background, #ffffff); border-radius: 10px; padding: 16px 18px; text-align: center; border: 1px solid var(--border-color, #e0e0e0); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .sa-kpi .label { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+        .sa-kpi .value { font-size: 20px; font-weight: 700; margin-top: 4px; color: #212121; }
+        .sa-kpi .value.positive { color: #2e7d32; }
+        .sa-kpi .value.negative { color: #c62828; }
+        .sa-kpi .sub { font-size: 12px; margin-top: 2px; }
+        .sa-kpi .sub.positive { color: #2e7d32; font-weight: 600; }
+        .sa-kpi .sub.negative { color: #c62828; font-weight: 600; }
+
+        /* ---- stock table ---- */
+        .stk-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .stk-table th { text-align: left; padding: 10px 10px; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 2px solid #1565c0; background: linear-gradient(135deg, #1565c0, #1976d2); color: #fff; white-space: nowrap; }
+        .stk-table td { padding: 9px 10px; border-bottom: 1px solid #e0e0e0; color: #212121; vertical-align: middle; }
+        .stk-table tr:hover { background: rgba(21,101,192,0.05); }
+
+        /* ---- signal badges ---- */
+        .sig-buy { background: #e8f5e9; color: #2e7d32; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 11px; }
+        .sig-sell { background: #ffebee; color: #c62828; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 11px; }
+        .sig-hold { background: #fff8e1; color: #e65100; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 11px; }
+
+        /* ---- sector type badges ---- */
+        .badge-type { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+        .type-defensive { background: rgba(21,101,192,0.12); color: #1565c0; }
+        .type-growth { background: rgba(123,31,162,0.12); color: #7b1fa2; }
+        .type-cyclical { background: rgba(69,90,100,0.12); color: #455a64; }
+        .type-strategic { background: rgba(0,121,107,0.12); color: #00796b; }
+
+        /* ---- mcap badges ---- */
+        .mcap-badge { font-size: 10px; padding: 2px 7px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+        .mcap-large { background: #e3f2fd; color: #1565c0; }
+        .mcap-mid { background: #f3e5f5; color: #7b1fa2; }
+        .mcap-small { background: #fff3e0; color: #e65100; }
+        .mcap-micro { background: #fce4ec; color: #c62828; }
+        .mcap-etf { background: #e0f2f1; color: #00796b; }
+
+        /* ---- volatility dots ---- */
+        .vol-low { color: #2e7d32; font-weight: 700; }
+        .vol-medium { color: #e65100; font-weight: 700; }
+        .vol-high { color: #c62828; font-weight: 700; }
+        .vol-veryhigh { color: #b71c1c; font-weight: 700; }
+
+        /* ---- chart containers ---- */
+        .chart-box { position: relative; max-height: 300px; display: flex; justify-content: center; }
+
+        /* ---- scenario tabs ---- */
+        .sa-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .sa-tab { padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border-color, #e0e0e0); background: transparent; color: var(--text-secondary, #666); cursor: pointer; font-size: 13px; transition: all .2s; }
+        .sa-tab:hover { background: rgba(33,150,243,0.06); }
+        .sa-tab.active { background: var(--primary-color, #2196F3); color: #fff; border-color: var(--primary-color, #2196F3); }
+        .scn-strategy { font-size: 13px; color: #424242; line-height: 1.5; margin-top: 12px; padding: 12px 16px; background: #f5f5f5; border-radius: 8px; border-left: 4px solid #1565c0; }
+        .scn-pick { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; }
+        .scn-pick:last-child { border-bottom: none; }
+        .scn-pick .sym { font-weight: 700; color: #1565c0; min-width: 90px; }
+        .scn-pick .rsn { color: #555; font-size: 12px; }
+
+        /* ---- back link ---- */
+        .sa-back { display: inline-flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 20px; background: rgba(255,255,255,0.18); border: 1.5px solid rgba(255,255,255,0.5); transition: all 0.25s ease; }
+        .sa-back:hover { background: rgba(255,255,255,0.35); border-color: #fff; box-shadow: 0 2px 12px rgba(255,255,255,0.25); transform: translateY(-1px); text-decoration: none; }
+
+        /* ---- color legend ---- */
+        .sa-legend { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 22px; padding: 14px 20px; background: var(--card-background, #ffffff); border-radius: 10px; border: 1px solid var(--border-color, #e0e0e0); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .sa-legend-group { display: flex; align-items: center; gap: 8px; }
+        .sa-legend-group .legend-title { font-size: 11px; font-weight: 700; color: #424242; text-transform: uppercase; letter-spacing: .4px; margin-right: 4px; }
+        .sa-legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #333; font-weight: 500; }
+        .sa-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+        /* positive / negative — use global .positive/.negative from style.css */
+
+        /* stock detail expandable */
+        .stk-reasons { font-size: 11px; color: #666; line-height: 1.5; }
+        .stk-reasons li { margin-bottom: 2px; }
+
+        /* loading */
+        .sa-loading { text-align: center; padding: 60px; color: #888; font-size: 16px; }
+
+        /* scrollable table */
+        .table-scroll { overflow-x: auto; }
+
+        /* ---- search box ---- */
+        .search-wrap { display: flex; gap: 10px; margin-bottom: 24px; align-items: center; position: relative; }
+        .search-input { flex: 1; max-width: 400px; padding: 10px 16px; border: 2px solid #1565c0; border-radius: 8px; font-size: 14px; outline: none; transition: border-color .2s; }
+        .search-input:focus { border-color: #0d47a1; box-shadow: 0 0 0 3px rgba(21,101,192,0.15); }
+        .search-btn { padding: 10px 24px; background: linear-gradient(135deg, #1565c0, #1976d2); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s; }
+        .search-btn:hover { background: linear-gradient(135deg, #0d47a1, #1565c0); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(21,101,192,0.3); }
+        .search-hint { font-size: 12px; color: #888; }
+        .search-suggestions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+        .search-chip { font-size: 11px; padding: 4px 10px; border-radius: 12px; background: #e3f2fd; color: #1565c0; cursor: pointer; font-weight: 600; border: 1px solid #bbdefb; transition: all .2s; }
+        .search-chip:hover { background: #1565c0; color: #fff; }
+
+        /* ---- autocomplete dropdown ---- */
+        .search-dropdown { 
+            position: absolute; top: 100%; left: 0; width: 100%; max-width: 400px; 
+            background: #fff; border: 1px solid #1565c0; border-top: none; border-radius: 0 0 8px 8px; 
+            max-height: 300px; overflow-y: auto; display: none; z-index: 1000; 
+            box-shadow: 0 4px 12px rgba(21,101,192,0.2);
+        }
+        .search-dropdown.visible { display: block; }
+        .dropdown-item { 
+            padding: 10px 16px; border-bottom: 1px solid #e0e0e0; cursor: pointer; font-size: 13px; 
+            display: flex; justify-content: space-between; align-items: center; transition: background .2s;
+        }
+        .dropdown-item:last-child { border-bottom: none; }
+        .dropdown-item:hover { background: #e3f2fd; }
+        .dropdown-item-symbol { font-weight: 700; color: #1565c0; }
+        .dropdown-item-name { font-size: 11px; color: #999; margin-left: 8px; flex: 1; }
+
+        /* ---- stock detail panel ---- */
+        .detail-overlay { display: none; margin-bottom: 24px; animation: fadeIn .3s; }
+        .detail-overlay.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+        .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .detail-header h2 { font-size: 22px; color: #1565c0; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .detail-close { background: none; border: 2px solid #c62828; color: #c62828; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s; }
+        .detail-close:hover { background: #c62828; color: #fff; }
+        .detail-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px; }
+        @media (max-width: 1100px) { .detail-dual { grid-template-columns: 1fr; } }
+
+        /* insights table */
+        .insight-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .insight-table th { text-align: left; padding: 8px 12px; background: linear-gradient(135deg, #1565c0, #1976d2); color: #fff; font-size: 11px; text-transform: uppercase; font-weight: 700; }
+        .insight-table td { padding: 8px 12px; border-bottom: 1px solid #e0e0e0; }
+        .insight-table tr:hover { background: rgba(21,101,192,0.04); }
+        .insight-val { font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 12px; display: inline-block; }
+        .insight-green { background: #e8f5e9; color: #2e7d32; }
+        .insight-red { background: #ffebee; color: #c62828; }
+        .insight-yellow { background: #fff8e1; color: #e65100; }
+
+        /* red flags / strengths */
+        .flag-list { list-style: none; padding: 0; margin: 0; }
+        .flag-list li { padding: 5px 0; font-size: 12px; display: flex; align-items: flex-start; gap: 6px; border-bottom: 1px solid #f0f0f0; }
+        .flag-list li:last-child { border-bottom: none; }
+
+        /* tradingview container */
+        .tv-chart-wrap { min-height: 420px; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0; }
+
+        /* scenario cards in detail */
+        .scn-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        @media (max-width: 960px) { .scn-cards { grid-template-columns: 1fr; } }
+        .scn-card { padding: 14px 16px; border-radius: 8px; border: 1px solid #e0e0e0; font-size: 13px; line-height: 1.5; }
+        .scn-card h4 { margin: 0 0 8px; font-size: 13px; }
+        .scn-conservative { border-left: 4px solid #1565c0; }
+        .scn-conservative h4 { color: #1565c0; }
+        .scn-moderate { border-left: 4px solid #e65100; }
+        .scn-moderate h4 { color: #e65100; }
+        .scn-aggressive { border-left: 4px solid #c62828; }
+        .scn-aggressive h4 { color: #c62828; }
+
+        /* holding summary in detail */
+        .hold-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .hold-item { text-align: center; padding: 10px; background: #f5f5f5; border-radius: 8px; }
+        .hold-item .hl { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: .4px; font-weight: 600; }
+        .hold-item .hv { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-brand">
+                <h1>&#x1f50d; Stock Analysis</h1>
+                <p class="subtitle">Deep Fundamental Insights &amp; Signal Dashboard</p>
+            </div>
+            <div class="header-status" style="display:flex;align-items:center;gap:10px;">
+                <button id="refresh-stock-analysis" class="btn btn-flash-icon" title="Refresh" onclick="location.reload()">&#x21bb;</button>
+                <a href="/" class="sa-back" style="margin:0;">&#8592; Dashboard</a>
+            </div>
+        </header>
+
+        <!-- Loading -->
+        <div id="sa-loading" class="sa-loading">Loading stock analysis...</div>
+
+        <!-- Content (hidden until loaded) -->
+        <div id="sa-content" style="display:none;">
+
+            <!-- Search Box -->
+            <div class="sa-card" style="margin-bottom: 24px;">
+                <h3>&#x1f50d; Search Stock for Deep Analysis</h3>
+                <div class="search-wrap">
+                    <input type="text" id="stock-search" class="search-input" placeholder="Enter stock symbol (e.g. HDFCBANK, RELIANCE, INFY)..." autocomplete="off">
+                    <button id="search-btn" class="search-btn">Analyze</button>
+                    <div class="search-dropdown" id="search-dropdown"></div>
+                </div>
+                <div class="search-hint">Type 1-2 letters to see suggestions from NSE/BSE, or click a stock below:</div>
+                                <div class="search-hint">Type 2+ letters to see suggestions from NSE/BSE active stocks, or click a stock below:</div>
+                <div class="search-suggestions" id="search-suggestions"></div>
+            </div>
+
+            <!-- Stock Detail Panel (hidden until search) -->
+            <div id="stock-detail" class="detail-overlay"></div>
+
+            <!-- KPI Summary -->
+            <div class="sa-summary" id="kpi-row"></div>
+
+            <!-- Color Legend -->
+            <div class="sa-legend">
+                <div class="sa-legend-group">
+                    <span class="legend-title">Signals:</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#2e7d32;"></span> Buy</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#c62828;"></span> Sell</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#e65100;"></span> Hold</span>
+                </div>
+                <div class="sa-legend-group">
+                    <span class="legend-title">Sectors:</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#1565c0;"></span> Defensive</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#7b1fa2;"></span> Growth</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#455a64;"></span> Cyclical</span>
+                    <span class="sa-legend-item"><span class="sa-legend-dot" style="background:#00796b;"></span> Strategic</span>
+                </div>
+            </div>
+
+            <!-- Row 1: Portfolio Snapshot + Sector Allocation Chart -->
+            <div class="sa-grid">
+                <div class="sa-card">
+                    <h3>&#x1f4c8; Signal Summary</h3>
+                    <div id="signal-summary"></div>
+                    <div class="chart-box" style="margin-top: 16px;">
+                        <canvas id="signal-chart"></canvas>
+                    </div>
+                </div>
+                <div class="sa-card">
+                    <h3>&#x1f3af; Sector Allocation</h3>
+                    <div class="chart-box">
+                        <canvas id="sector-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2: Full Stock Analysis Table -->
+            <div class="sa-card sa-full" style="margin-bottom: 24px;">
+                <h3>&#x1f4ca; Stock-by-Stock Analysis <span style="font-size:12px;color:#888;font-weight:400;">(sorted by value)</span></h3>
+                <div class="table-scroll">
+                    <table class="stk-table" id="stock-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Stock</th>
+                                <th>Sector</th>
+                                <th>Signal</th>
+                                <th>Qty</th>
+                                <th>Avg</th>
+                                <th>LTP</th>
+                                <th>P&amp;L</th>
+                                <th>P&amp;L%</th>
+                                <th>Alloc%</th>
+                                <th>PE</th>
+                                <th>PB</th>
+                                <th>ROE%</th>
+                                <th>D/E</th>
+                                <th>Div%</th>
+                                <th>Analyst</th>
+                                <th>Target</th>
+                                <th>Upside%</th>
+                                <th>Cap</th>
+                                <th>Vol</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stock-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Row 3: Fundamental Highlights + Scenario Tabs -->
+            <div class="sa-grid">
+                <div class="sa-card">
+                    <h3>&#x1f4a1; Key Insights</h3>
+                    <div id="insights-panel"></div>
+                </div>
+                <div class="sa-card">
+                    <h3>&#x1f3af; Scenario Suggestions</h3>
+                    <div class="sa-tabs" id="scenario-tabs"></div>
+                    <div id="scenario-content"></div>
+                </div>
+            </div>
+
+            <!-- Row 4: Growth vs Value chart -->
+            <div class="sa-card sa-full" style="margin-bottom: 24px;">
+                <h3>&#x1f4c8; Upside Potential — Target vs LTP</h3>
+                <div style="max-height: 350px;">
+                    <canvas id="upside-chart"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/stock_analysis.js') }}"></script>
+
+    <!-- ===== Wishlist Panel ===== -->
+    <div id="wl-fab" title="Wishlists" onclick="toggleWishlistPanel()" style="position:fixed;bottom:28px;right:28px;z-index:9000;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(21,101,192,.45);font-size:22px;user-select:none;">&#x2605;</div>
+
+    <div id="wl-panel" style="position:fixed;bottom:90px;right:28px;z-index:8999;width:320px;max-height:560px;background:#fff;border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden;border:1px solid #e0e0e0;">
+      <div style="background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-weight:700;font-size:15px;">&#x2605; Zerodha Wishlists</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button onclick="loadWishlists()" title="Refresh" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px;">&#x21bb;</button>
+          <button onclick="toggleWishlistPanel()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px;">&#x2715;</button>
+        </div>
+      </div>
+      <div id="wl-tabs" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px;border-bottom:1px solid #e0e0e0;background:#f5f7fa;"></div>
+      <div id="wl-body" style="overflow-y:auto;flex:1;padding:10px 12px;"><div style="text-align:center;color:#888;padding:30px 0;">Loading wishlists...</div></div>
+    </div>
+
+    <script>
+    (function(){
+      let _wlData = [];
+      let _wlActive = 0;
+
+      window.toggleWishlistPanel = function() {
+        var p = document.getElementById('wl-panel');
+        if (p.style.display === 'none' || p.style.display === '') {
+          p.style.display = 'flex';
+          if (!_wlData.length) loadWishlists();
+        } else {
+          p.style.display = 'none';
+        }
+      };
+
+      window.loadWishlists = function() {
+        document.getElementById('wl-body').innerHTML = '<div style="text-align:center;color:#888;padding:30px 0;">Loading...</div>';
+        fetch('/api/zerodha/wishlists')
+          .then(r => r.json())
+          .then(d => {
+            if (d.status !== 'success') { showWlError(d.message); return; }
+            _wlData = d.data || [];
+            if (!_wlData.length) { showWlError('No wishlists found'); return; }
+            renderWlTabs();
+          })
+          .catch(e => showWlError('Network error: ' + e.message));
+      };
+
+      function showWlError(msg) {
+        var isLoginNeeded = msg && msg.toLowerCase().indexOf('log in') !== -1;
+        var html = '<div style="text-align:center;padding:20px 16px;">';
+        html += '<div style="font-size:28px;margin-bottom:10px;">⭐</div>';
+        html += '<div style="color:#555;font-size:13px;margin-bottom:14px;">' + (isLoginNeeded ? 'Login to Zerodha to see your wishlists' : msg) + '</div>';
+        if (isLoginNeeded) {
+          html += '<button onclick="window.location.href=\'/\'" style="background:#1565c0;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;">🔑 Go to Dashboard & Login</button>';
+        }
+        html += '</div>';
+        document.getElementById('wl-body').innerHTML = html;
+        document.getElementById('wl-tabs').innerHTML = '';
+      }
+
+      function renderWlTabs() {
+        var tabs = document.getElementById('wl-tabs');
+        tabs.innerHTML = _wlData.map((wl, i) =>
+          '<button onclick="switchWlTab(' + i + ')" id="wl-tab-' + i + '" style="padding:5px 12px;border-radius:20px;border:1px solid ' + (i===_wlActive?'#1565c0':'#ccc') + ';background:' + (i===_wlActive?'#1565c0':'#fff') + ';color:' + (i===_wlActive?'#fff':'#333') + ';cursor:pointer;font-size:12px;font-weight:600;">' + wl.name + '</button>'
+        ).join('');
+        renderWlItems(_wlActive);
+      }
+
+      window.switchWlTab = function(idx) {
+        _wlActive = idx;
+        renderWlTabs();
+      };
+
+      function renderWlItems(idx) {
+        var wl = _wlData[idx];
+        var body = document.getElementById('wl-body');
+        if (!wl || !wl.items.length) {
+          body.innerHTML = '<div style="text-align:center;color:#888;padding:20px;font-size:13px;">No items in this wishlist</div>';
+          return;
+        }
+        body.innerHTML = wl.items.map(it => {
+          var chg = it.change_pct || 0;
+          var color = chg >= 0 ? '#2e7d32' : '#c62828';
+          var sign = chg >= 0 ? '+' : '';
+          return '<div onclick="wlGoToStock(\'' + it.symbol + '\')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #f0f0f0;cursor:pointer;border-radius:6px;" onmouseover="this.style.background=\'#f0f4ff\'" onmouseout="this.style.background=\'\'">'
+            + '<div><div style="font-weight:700;font-size:13px;color:#212121;">' + it.symbol + '</div><div style="font-size:11px;color:#888;">' + it.exchange + '</div></div>'
+            + '<div style="text-align:right;"><div style="font-weight:700;font-size:13px;">₹' + (it.ltp ? it.ltp.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}) : '--') + '</div>'
+            + '<div style="font-size:11px;color:' + color + ';font-weight:600;">' + sign + chg.toFixed(2) + '%</div></div>'
+            + '</div>';
+        }).join('');
+      }
+
+      /* On stock-analysis page: clicking a wishlist item analyses that stock directly */
+      window.wlGoToStock = function(symbol) {
+        if (typeof analyseStock === 'function') {
+          analyseStock(symbol);
+          toggleWishlistPanel();
+        } else {
+          window.location.href = '/stock-analysis?symbol=' + encodeURIComponent(symbol);
+        }
+      };
+    })();
+    </script>
+</body>
+</html>

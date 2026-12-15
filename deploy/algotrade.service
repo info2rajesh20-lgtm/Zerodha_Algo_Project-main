@@ -1,0 +1,24 @@
+[Unit]
+Description=AlgoTrade web application
+After=network-online.target redis-server.service
+Wants=network-online.target
+Requires=redis-server.service
+
+[Service]
+Type=simple
+User=algotrade
+Group=algotrade
+WorkingDirectory=/opt/algotrade
+EnvironmentFile=/etc/algotrade.env
+ExecStart=/opt/algotrade/.venv/bin/gunicorn wsgi:app --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker --workers 1 --bind 127.0.0.1:5000 --timeout 120 --error-logfile -
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/algotrade/data /opt/algotrade/logs /opt/algotrade/static/data
+
+[Install]
+WantedBy=multi-user.target

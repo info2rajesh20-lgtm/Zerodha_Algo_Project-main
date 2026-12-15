@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>stockanalyzer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #07111f;
+      --card: #0f2038;
+      --text: #eef5ff;
+      --muted: #a8bbd8;
+      --accent: #2d89ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(45, 137, 255, 0.28), transparent 28%),
+        linear-gradient(180deg, #07111f 0%, #08192c 100%);
+      color: var(--text);
+    }
+
+    .card {
+      width: min(92vw, 420px);
+      padding: 28px;
+      border-radius: 22px;
+      background: rgba(15, 32, 56, 0.94);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      letter-spacing: -0.03em;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-bottom: 18px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(45, 137, 255, 0.18);
+      color: #a9ccff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">Mobile Shell</div>
+    <h1>stockanalyzer</h1>
+    <p>This Capacitor shell loads the live stock analyzer web app from the configured mobile URL.</p>
+  </div>
+</body>
+</html>

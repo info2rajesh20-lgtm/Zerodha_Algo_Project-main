@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Trading Dashboard</title>
+    <meta name="theme-color" content="#0f5bd8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Trading Agent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/static/img/app-icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/img/app-icon.svg">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        body { background: #f5f7fa; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .login-card {
+            background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(21,101,192,0.08);
+            padding: 2.5rem 2rem; width: 350px; text-align: center;
+        }
+        .login-card h2 { color: #1565c0; margin-bottom: 1.5rem; }
+        .login-card input {
+            width: 100%; padding: 0.75rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px;
+            font-size: 1rem; transition: border 0.2s;
+        }
+        .login-card input:focus { border-color: #21ce99; outline: none; }
+        .login-btn {
+            background: #21ce99; color: #fff; border: none; border-radius: 6px; padding: 0.75rem 0;
+            width: 100%; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: background 0.2s;
+        }
+        .login-btn:hover { background: #1565c0; }
+        .login-error { color: #f4511e; margin-bottom: 1rem; }
+        .login-logo { margin-bottom: 1.5rem; }
+    </style>
+</head>
+<body>
+    <div id="pwa-install-banner" class="pwa-install-banner" hidden>
+        <div>
+            <strong>Install Mobile App</strong>
+            <p>Save the trading app to your phone for faster access.</p>
+        </div>
+        <div class="pwa-install-actions">
+            <button id="pwa-install-button" class="btn btn-primary">Install</button>
+            <button id="pwa-install-close" class="btn btn-secondary">Later</button>
+        </div>
+    </div>
+    <form class="login-card" method="post" action="/api/auth/login">
+        <div class="login-logo">
+            <img src="/static/img/logo.svg" alt="Logo" width="48">
+        </div>
+        <h2>Sign in</h2>
+        {% if error %}<div class="login-error">{{ error }}</div>{% endif %}
+        <input type="text" name="user_id" placeholder="User ID" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button class="login-btn" type="submit">Login</button>
+    </form>
+    <script src="/static/js/pwa.js"></script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Zerodha Trading Agent</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0a0e17;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+        .login-card{background:#131722;border:1px solid #1e2433;border-radius:16px;padding:40px 36px;width:100%;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+        .logo{text-align:center;margin-bottom:28px}
+        .logo h1{font-size:22px;color:#fff;font-weight:700;letter-spacing:-.3px}
+        .logo p{color:#8a8f9e;font-size:13px;margin-top:4px}
+
+        /* Tabs */
+        .auth-tabs{display:flex;gap:0;border:1px solid #2a2f3e;border-radius:10px;overflow:hidden;margin-bottom:28px}
+        .auth-tab{flex:1;padding:12px 0;text-align:center;font-size:14px;font-weight:600;cursor:pointer;background:#0d1017;color:#6b7280;transition:all .2s}
+        .auth-tab.active{background:#1a73e8;color:#fff}
+        .auth-tab:hover:not(.active){background:#151a27;color:#aab}
+
+        /* Form */
+        .form-group{margin-bottom:18px}
+        .form-label{display:block;font-size:12px;font-weight:600;color:#8a8f9e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+        .form-input{width:100%;padding:13px 14px;background:#0d1017;border:1px solid #2a2f3e;border-radius:8px;color:#fff;font-size:15px;outline:none;transition:border .2s}
+        .form-input:focus{border-color:#1a73e8}
+        .form-input::placeholder{color:#4a4f5e}
+
+        /* OTP row */
+        .otp-row{display:flex;gap:10px;align-items:flex-end}
+        .otp-row .form-input{flex:1;letter-spacing:6px;text-align:center;font-size:20px;font-weight:700}
+        .otp-row .btn{white-space:nowrap;padding:13px 20px}
+
+        /* Buttons */
+        .btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 0;width:100%;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:all .2s}
+        .btn-primary{background:#1a73e8;color:#fff}
+        .btn-primary:hover{background:#1565c0}
+        .btn-primary:disabled{background:#1e2433;color:#555;cursor:not-allowed}
+        .btn-outline{background:transparent;border:1px solid #2a2f3e;color:#8a8f9e;margin-top:10px}
+        .btn-outline:hover{border-color:#1a73e8;color:#1a73e8}
+        .btn-sm{padding:10px 18px;font-size:13px;width:auto}
+
+        /* Feedback */
+        .msg{padding:12px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+        .msg.error{display:block;background:rgba(198,40,40,.15);border:1px solid #c62828;color:#ef5350}
+        .msg.success{display:block;background:rgba(46,125,50,.15);border:1px solid #2e7d32;color:#66bb6a}
+        .msg.info{display:block;background:rgba(26,115,232,.12);border:1px solid #1a73e8;color:#64b5f6}
+
+        /* Step visibility */
+        .step{display:none}
+        .step.active{display:block}
+
+        /* OTP dev hint */
+        .dev-otp{font-size:11px;color:#ffd54f;text-align:center;margin-top:8px;font-family:monospace}
+
+        /* Spinner */
+        .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;margin-right:6px;vertical-align:middle}
+        @keyframes spin{to{transform:rotate(360deg)}}
+
+        /* Resend link */
+        .resend{text-align:center;margin-top:12px;font-size:13px;color:#6b7280}
+        .resend a{color:#1a73e8;cursor:pointer;text-decoration:none}
+        .resend a:hover{text-decoration:underline}
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <div class="logo">
+        <h1>Zerodha Trading Agent</h1>
+        <p>AI-Powered Stock Analysis & Trading</p>
+    </div>
+
+    <!-- Method tabs -->
+    <div class="auth-tabs">
+        <div class="auth-tab active" data-method="email">Email</div>
+        <div class="auth-tab" data-method="phone">Phone</div>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <!-- Step 1: Enter identifier -->
+    <div id="step-identifier" class="step active">
+        <div class="form-group">
+            <label class="form-label" id="lbl-identifier">Email Address</label>
+            <input class="form-input" id="inp-identifier" type="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <button class="btn btn-primary" id="btn-send-otp">Send OTP</button>
+    </div>
+
+    <!-- Step 2: Enter OTP -->
+    <div id="step-otp" class="step">
+        <p style="font-size:14px;color:#aab;margin-bottom:14px;text-align:center">
+            Enter the <strong>6-digit OTP</strong> sent to <span id="otp-target" style="color:#1a73e8"></span>
+        </p>
+        <div class="form-group">
+            <div class="otp-row">
+                <input class="form-input" id="inp-otp" type="text" maxlength="6" placeholder="------" inputmode="numeric" autocomplete="one-time-code">
+                <button class="btn btn-primary btn-sm" id="btn-verify-otp">Verify</button>
+            </div>
+        </div>
+        <div id="dev-hint" class="dev-otp"></div>
+        <div class="resend">
+            Didn't receive it? <a id="btn-resend">Resend OTP</a>
+        </div>
+        <button class="btn btn-outline" id="btn-back">← Change Email / Phone</button>
+    </div>
+</div>
+
+<script>
+(function(){
+    let method = 'email';
+    let identifier = '';
+
+    const $ = s => document.querySelector(s);
+    const show = (el, cls) => { el.classList.add(cls || 'active'); };
+    const hide = (el, cls) => { el.classList.remove(cls || 'active'); };
+
+    // Tab toggle
+    document.querySelectorAll('.auth-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            method = tab.dataset.method;
+            const inp = $('#inp-identifier');
+            if(method === 'phone'){
+                $('#lbl-identifier').textContent = 'Phone Number';
+                inp.type = 'tel';
+                inp.placeholder = '+91 9876543210';
+                inp.autocomplete = 'tel';
+            }else{
+                $('#lbl-identifier').textContent = 'Email Address';
+                inp.type = 'email';
+                inp.placeholder = 'you@example.com';
+                inp.autocomplete = 'email';
+            }
+            inp.value = '';
+            setMsg('');
+        });
+    });
+
+    function setMsg(text, type){
+        const m = $('#msg');
+        m.className = 'msg';
+        if(text){
+            m.textContent = text;
+            m.classList.add(type || 'info');
+        }
+    }
+
+    function showStep(name){
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        $(`#step-${name}`).classList.add('active');
+    }
+
+    function setLoading(btn, loading){
+        if(loading){
+            btn.disabled = true;
+            btn._origHTML = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner"></span>Please wait…';
+        }else{
+            btn.disabled = false;
+            btn.innerHTML = btn._origHTML || btn.textContent;
+        }
+    }
+
+    // Send OTP
+    async function sendOTP(resend){
+        identifier = $('#inp-identifier').value.trim();
+        if(!identifier){
+            setMsg(method === 'email' ? 'Enter your email' : 'Enter your phone number', 'error');
+            return;
+        }
+        const btn = resend ? null : $('#btn-send-otp');
+        if(btn) setLoading(btn, true);
+        setMsg('');
+
+        try{
+            const res = await fetch('/api/auth/send-otp', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({method, identifier})
+            });
+            const data = await res.json();
+            if(btn) setLoading(btn, false);
+
+            if(data.status === 'success'){
+                $('#otp-target').textContent = identifier;
+                showStep('otp');
+                setMsg(data.message, 'success');
+                if(data.dev_otp){
+                    $('#dev-hint').textContent = 'Dev OTP: ' + data.dev_otp;
+                }
+                $('#inp-otp').value = '';
+                $('#inp-otp').focus();
+            }else{
+                setMsg(data.message, 'error');
+            }
+        }catch(e){
+            if(btn) setLoading(btn, false);
+            setMsg('Network error. Please retry.', 'error');
+        }
+    }
+
+    // Verify OTP
+    async function verifyOTP(){
+        const otp = $('#inp-otp').value.trim();
+        if(!otp || otp.length !== 6){
+            setMsg('Enter the 6-digit OTP', 'error');
+            return;
+        }
+        const btn = $('#btn-verify-otp');
+        setLoading(btn, true);
+        setMsg('');
+
+        try{
+            const res = await fetch('/api/auth/verify-otp', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({method, identifier, otp})
+            });
+            const data = await res.json();
+            setLoading(btn, false);
+
+            if(data.status === 'success'){
+                setMsg('Verified! Redirecting…', 'success');
+                setTimeout(() => { window.location.href = data.next || '/broker-select'; }, 500);
+            }else{
+                setMsg(data.message, 'error');
+            }
+        }catch(e){
+            setLoading(btn, false);
+            setMsg('Network error. Please retry.', 'error');
+        }
+    }
+
+    // Event listeners
+    $('#btn-send-otp').addEventListener('click', () => sendOTP(false));
+    $('#btn-verify-otp').addEventListener('click', verifyOTP);
+    $('#btn-resend').addEventListener('click', () => sendOTP(true));
+    $('#btn-back').addEventListener('click', () => { showStep('identifier'); setMsg(''); });
+
+    // Enter key
+    $('#inp-identifier').addEventListener('keydown', e => { if(e.key === 'Enter') sendOTP(false); });
+    $('#inp-otp').addEventListener('keydown', e => { if(e.key === 'Enter') verifyOTP(); });
+
+    // Auto-format OTP input (digits only)
+    $('#inp-otp').addEventListener('input', e => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+    });
+})();
+</script>
+</body>
+</html>

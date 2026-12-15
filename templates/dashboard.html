@@ -1,0 +1,693 @@
+            <!-- Main Section with Scanners Button -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zerodha Trading Agent - Dashboard</title>
+    <meta name="theme-color" content="#0f5bd8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Trading Agent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="{{ url_for('static', filename='img/app-icon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div id="pwa-install-banner" class="pwa-install-banner" hidden>
+        <div>
+            <strong>Install Mobile App</strong>
+            <p>Open this trading dashboard from your home screen like a native app.</p>
+        </div>
+        <div class="pwa-install-actions">
+            <button id="pwa-install-button" class="btn btn-primary">Install</button>
+            <button id="pwa-install-close" class="btn btn-secondary">Later</button>
+        </div>
+    </div>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-brand">
+                <h1 id="dashboard-title"><span id="broker-icon" style="display:none;vertical-align:middle;margin-right:6px;"></span><span id="broker-label">Trading Agent</span></h1>
+                <p class="subtitle">AI-Powered Stock Analysis & Trading</p>
+            </div>
+            <div class="header-status">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div id="auth-status" class="status-badge" style="cursor:pointer;">Checking...</div>
+                    <span id="broker-badge" class="status-badge" style="display:none;background:#1976d2;color:#fff;font-weight:bold;padding:3px 10px;border-radius:5px;font-size:13px;">BROKER</span>
+                </div>
+                <div id="last-update" class="last-update">Last update: --:--</div>
+                <div style="display:flex;gap:8px;margin-top:4px;">
+                    <button onclick="fetch('/api/auth/switch-broker',{method:'POST'}).then(r=>r.json()).then(d=>{if(d.next)window.location.href=d.next;})" style="background:#1a73e8;color:#fff;border:none;padding:7px 18px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;" onmouseover="this.style.background='#1565c0'" onmouseout="this.style.background='#1a73e8'">Switch Broker</button>
+                    <button id="logout-btn" onclick="window.location.href='/logout'" style="background:#c62828;color:#fff;border:none;padding:7px 18px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;" onmouseover="this.style.background='#b71c1c'" onmouseout="this.style.background='#c62828'">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Auth Banner (shown when not authenticated) -->
+        <div id="auth-banner" class="section" style="display:none; background: linear-gradient(135deg, #1a237e 0%, #283593 100%); color: #fff; padding: 25px 30px; border-radius: 8px; margin-bottom: 20px;">
+            <h3 style="margin:0 0 10px 0; text-align:center;">Zerodha Login</h3>
+            <p style="margin:0 0 15px 0; text-align:center; opacity:0.9;">Connect your Zerodha account to see live portfolio data. Credentials are read from your .env file.</p>
+            
+            <div id="login-step-1" style="text-align:center;">
+                <button id="auto-login-btn" class="btn btn-primary" style="background:#4caf50; color:#fff; font-weight:bold; padding: 12px 30px; border-radius: 6px; border:none; cursor:pointer; font-size:15px;">
+                    Login with Stored Credentials
+                </button>
+                <div style="margin-top:10px; opacity:0.7; font-size:13px;">Using account: <strong id="login-username">---</strong></div>
+            </div>
+            
+            <div id="login-step-totp" style="display:none; text-align:center; margin-top:15px;">
+                <p style="margin:0 0 10px 0;">Enter the TOTP code from your authenticator app:</p>
+                <div style="display:flex; justify-content:center; gap:10px; align-items:center;">
+                    <input id="totp-input" type="text" maxlength="6" placeholder="Enter 6-digit TOTP" 
+                        style="padding:10px 15px; border-radius:6px; border:2px solid #fff; font-size:18px; width:180px; text-align:center; letter-spacing:4px; color:#333;">
+                    <button id="totp-submit-btn" class="btn" style="background:#4caf50; color:#fff; padding:10px 20px; border-radius:6px; border:none; cursor:pointer; font-size:15px;">
+                        Verify
+                    </button>
+                </div>
+            </div>
+            
+            <div id="login-status" style="text-align:center; margin-top:12px; font-size:14px;"></div>
+            
+            <div style="text-align:center; margin-top:15px; border-top:1px solid rgba(255,255,255,0.2); padding-top:12px;">
+                <a id="zerodha-login-btn" href="#" style="color:#fff; opacity:0.7; font-size:13px; text-decoration:underline;">Or login manually via Zerodha website</a>
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <main class="dashboard">
+
+                        <!-- Portfolio Error Banner -->
+                        <div id="portfolio-error-banner" style="display:none;background:#ffebee;color:#b71c1c;padding:12px 18px;border-radius:6px;margin-bottom:18px;font-weight:bold;text-align:center;"></div>
+            
+            <!-- Portfolio Section -->
+            <section class="section portfolio-section">
+                <div class="section-header">
+                    <h2>Portfolio Snapshot</h2>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <a href="/sector-analysis" class="btn btn-flash" style="text-decoration:none;">&#x1f4ca; Sector Analysis</a>
+                        <a href="/stock-analysis" class="btn btn-flash" style="text-decoration:none;">&#x1f50d; Analyze Stock</a>
+                        <a href="/dashboard/algo-trading" class="btn btn-flash" style="text-decoration:none;background:#1976d2;color:#fff;font-weight:bold;">🤖 Algo Trading</a>
+                        <button id="refresh-portfolio" class="btn btn-flash-icon" title="Refresh">&#x21bb;</button>
+                    </div>
+                </div>
+                
+                <div class="portfolio-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Portfolio Value</div>
+                        <div class="metric-value" id="portfolio-value">--</div>
+                        <div class="metric-change" id="portfolio-change">--</div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-label">Total P&L</div>
+                        <div class="metric-value" id="pnl-today">--</div>
+                        <div class="metric-change" id="pnl-change">--</div>
+                    </div>
+                    
+                    <button type="button" class="metric-card metric-link-card" data-scroll-target="holdings-subsection" aria-label="Go to Holdings section">
+                        <div class="metric-label">Holdings Value</div>
+                        <div class="metric-value" id="holdings-value">--</div>
+                        <div class="metric-subtext">Click to view holdings</div>
+                    </button>
+
+                    <div class="metric-card">
+                        <div class="metric-label">Available Cash</div>
+                        <div class="metric-value" id="available-cash">--</div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-label">Day P&L</div>
+                        <div class="metric-value" id="day-pnl">--</div>
+                    </div>
+
+                    <button type="button" class="metric-card metric-link-card" data-scroll-target="positions-subsection" aria-label="Go to Positions section">
+                        <div class="metric-label">Positions Value</div>
+                        <div class="metric-value" id="positions-value">--</div>
+                        <div class="metric-subtext">Click to view positions</div>
+                    </button>
+
+                    <button type="button" class="metric-card metric-link-card" data-scroll-target="orders-subsection" aria-label="Go to Recent Orders section">
+                        <div class="metric-label">Recent Orders</div>
+                        <div class="metric-value" id="recent-orders-value">--</div>
+                        <div class="metric-subtext">Executed orders • Click to view</div>
+                    </button>
+
+                    <button type="button" class="metric-card metric-link-card" data-scroll-target="performance-subsection" aria-label="Open Performance Analysis">
+                        <div class="metric-label">Performance</div>
+                        <div class="metric-value">&#x1f4ca;</div>
+                        <div class="metric-subtext">Deep portfolio analysis • Click to view</div>
+                    </button>
+
+                    <button type="button" class="metric-card metric-link-card performance-card" data-scroll-target="performance-subsection" aria-label="Overall portfolio performance">
+                        <div class="metric-label">Overall Performance</div>
+                        <div class="metric-value" id="overall-performance-label">--</div>
+                        <div class="metric-subtext" id="overall-performance-score">--</div>
+                        <div class="performance-bar-wrap">
+                            <div class="performance-bar" id="overall-performance-bar" style="width:0%"></div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Holdings Table -->
+                <div class="holdings-container" id="holdings-subsection" style="margin-top: 20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                        <h3 style="font-size:17px;font-weight:700;color:#1a237e;">Holdings</h3>
+                        <a href="/holdings" class="btn btn-primary" title="View all holdings and positions with detailed P&L" style="text-decoration:none;padding:8px 16px;font-size:13px;">📈 View All Stocks</a>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="holdings-table">
+                            <thead>
+                                <tr>
+                                    <th data-sort-table="holdings" data-sort-key="stock_name" class="sortable-th">Stock</th>
+                                    <th data-sort-table="holdings" data-sort-key="quantity" class="sortable-th">Qty</th>
+                                    <th data-sort-table="holdings" data-sort-key="avg_price" class="sortable-th">Buy</th>
+                                    <th data-sort-table="holdings" data-sort-key="ltp" class="sortable-th">LTP</th>
+                                    <th data-sort-table="holdings" data-sort-key="invested" class="sortable-th">Invested</th>
+                                    <th data-sort-table="holdings" data-sort-key="current_value" class="sortable-th">Current</th>
+                                    <th data-sort-table="holdings" data-sort-key="pnl" class="sortable-th">P&L</th>
+                                    <th data-sort-table="holdings" data-sort-key="pnl_pct" class="sortable-th">%Chg</th>
+                                    <th data-sort-table="holdings" data-sort-key="day_change_pct" class="sortable-th">Today</th>
+                                </tr>
+                            </thead>
+                            <tbody id="holdings-tbody">
+                                <tr><td colspan="9" class="placeholder">Login to see holdings</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Recommendations Section -->
+            <section class="section recommendations-section" id="recommendations-section">
+                <div class="section-header">
+                    <h2>💡 Recommendations</h2>
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                        <span id="scan-budget-display" style="font-size:13px;color:#555;"></span>
+                        <button id="scan-button" class="btn btn-primary" title="Scan stocks within your cash budget">
+                            🔍 Scan My Budget
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scenario tabs -->
+                <div class="rec-scenario-tabs" id="rec-scenario-tabs" style="display:none;">
+                    <button class="rec-tab active" data-tab="all">📋 All Stocks</button>
+                    <button class="rec-tab" data-tab="conservative">🛡️ Conservative</button>
+                    <button class="rec-tab" data-tab="moderate">⚖️ Moderate</button>
+                    <button class="rec-tab" data-tab="aggressive">🚀 Aggressive</button>
+                </div>
+
+                <!-- Scenario description -->
+                <div id="rec-scenario-desc" class="rec-scenario-desc" style="display:none;"></div>
+
+                <!-- Legend -->
+                <div class="rec-legend" id="rec-legend" style="display:none;">
+                    <span class="rec-legend-item green">🟢 Strong Buy</span>
+                    <span class="rec-legend-item yellow">🟡 Hold / Neutral</span>
+                    <span class="rec-legend-item red">🔴 Avoid</span>
+                    <span style="margin-left:auto;font-size:12px;color:#888;">Budget: <strong id="rec-budget-val">₹1,000</strong> | Eligible: <strong id="rec-eligible-count">—</strong></span>
+                </div>
+
+                <!-- Scanner table -->
+                <div id="rec-scanner-wrap" style="overflow-x:auto;margin-top:8px;">
+                    <div id="rec-empty-state" class="placeholder" style="padding:40px 0;text-align:center;">
+                        Click <strong>🔍 Scan My Budget</strong> to discover stocks you can buy with your available cash.
+                    </div>
+                    <table class="data-table rec-scanner-table" id="rec-scanner-table" style="display:none;min-width:900px;">
+                        <thead>
+                            <tr>
+                                <th data-sort-table="recommendations" data-sort-key="stock_name" class="sortable-th">Stock</th>
+                                <th data-sort-table="recommendations" data-sort-key="sector" class="sortable-th">Sector</th>
+                                <th data-sort-table="recommendations" data-sort-key="target_price" class="sortable-th">Target</th>
+                                <th data-sort-table="recommendations" data-sort-key="price" class="sortable-th">Current</th>
+                                <th data-sort-table="recommendations" data-sort-key="upside_pct" class="sortable-th">Upside%</th>
+                                <th data-sort-table="recommendations" data-sort-key="risk_level" class="sortable-th">Risk</th>
+                                <th data-sort-table="recommendations" data-sort-key="analyst_rating" class="sortable-th">Analyst</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rec-scanner-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Scenario panels (shown below table when a scenario tab is selected) -->
+                <div id="rec-scenario-panels" style="display:none;margin-top:16px;">
+                    <div id="rec-scenario-conservative" class="rec-scenario-panel"></div>
+                    <div id="rec-scenario-moderate"     class="rec-scenario-panel"></div>
+                    <div id="rec-scenario-aggressive"   class="rec-scenario-panel"></div>
+                </div>
+            </section>
+
+            <!-- Trade Execution Section -->
+            <section class="section trade-execution-section">
+                <div class="section-header">
+                    <h2>💰 Trade Execution</h2>
+                    <button id="open-trade-modal" class="btn btn-primary">+ New Order</button>
+                </div>
+
+                <!-- Trading Summary Cards -->
+                <div class="trading-summary-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Total Invested Value</div>
+                        <div class="metric-value" id="op-total-invested">₹0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Total Current Value</div>
+                        <div class="metric-value" id="op-total-current">₹0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Net P&L</div>
+                        <div class="metric-value" id="op-net-pnl">₹0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Daily Gain/Loss</div>
+                        <div class="metric-value" id="op-day-pnl">₹0</div>
+                    </div>
+                </div>
+
+                <!-- Positions Table -->
+                <div class="positions-container" id="positions-subsection" style="margin-top: 20px;">
+                    <h3 style="font-size:17px;font-weight:700;color:#1a237e;margin-bottom:12px;">Open Positions</h3>
+                    <div id="positions-table-container" class="table-wrapper">
+                        <table class="data-table" id="positions-table">
+                            <thead>
+                                <tr>
+                                    <th data-sort-table="positions" data-sort-key="instrument_name" class="sortable-th">Instrument</th>
+                                    <th data-sort-table="positions" data-sort-key="quantity" class="sortable-th">Qty</th>
+                                    <th data-sort-table="positions" data-sort-key="avg_price" class="sortable-th">Avg</th>
+                                    <th data-sort-table="positions" data-sort-key="ltp" class="sortable-th">LTP</th>
+                                    <th data-sort-table="positions" data-sort-key="current_value" class="sortable-th">Current</th>
+                                    <th data-sort-table="positions" data-sort-key="pnl" class="sortable-th">P&L</th>
+                                    <th data-sort-table="positions" data-sort-key="pnl_pct" class="sortable-th">%Chg</th>
+                                    <th data-sort-table="positions" data-sort-key="status" class="sortable-th">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="positions-tbody">
+                                <tr>
+                                    <td colspan="8" class="placeholder">No open positions</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Performance Deep Analysis Section -->
+                <div class="performance-subsection-wrap" id="performance-subsection" style="margin-top:30px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+                        <h3 style="font-size:17px;font-weight:700;color:#1a237e;margin:0;">&#x1f4ca; Portfolio Deep Analysis</h3>
+                        <span id="perf-updated-at" style="font-size:12px;color:#888;"></span>
+                    </div>
+
+                    <!-- 4 Score Bars -->
+                    <div class="perf-scores-grid" id="perf-scores-grid">
+                        <div class="perf-score-card" id="perf-score-pnl">
+                            <div class="perf-score-label">P&amp;L Score</div>
+                            <div class="perf-score-bar-wrap"><div class="perf-score-bar"></div></div>
+                            <div class="perf-score-value">--</div>
+                        </div>
+                        <div class="perf-score-card" id="perf-score-diversification">
+                            <div class="perf-score-label">Diversification</div>
+                            <div class="perf-score-bar-wrap"><div class="perf-score-bar"></div></div>
+                            <div class="perf-score-value">--</div>
+                        </div>
+                        <div class="perf-score-card" id="perf-score-sector">
+                            <div class="perf-score-label">Sector Balance</div>
+                            <div class="perf-score-bar-wrap"><div class="perf-score-bar"></div></div>
+                            <div class="perf-score-value">--</div>
+                        </div>
+                        <div class="perf-score-card" id="perf-score-risk">
+                            <div class="perf-score-label">Risk Score</div>
+                            <div class="perf-score-bar-wrap"><div class="perf-score-bar"></div></div>
+                            <div class="perf-score-value">--</div>
+                        </div>
+                    </div>
+
+                    <!-- Sector Chart + Sector P&L Table -->
+                    <div class="perf-two-col">
+                        <div class="perf-chart-wrap">
+                            <h4>Sector Allocation</h4>
+                            <canvas id="perf-sector-chart" height="240"></canvas>
+                        </div>
+                        <div class="perf-table-wrap">
+                            <h4>Sector P&amp;L Contribution</h4>
+                            <div class="table-wrapper">
+                                <table class="data-table" id="perf-sector-table">
+                                    <thead>
+                                        <tr>
+                                            <th data-sort-table="sector-analysis" data-sort-key="sector" class="sortable-th">Sector</th>
+                                            <th data-sort-table="sector-analysis" data-sort-key="invested" class="sortable-th">Invested</th>
+                                            <th data-sort-table="sector-analysis" data-sort-key="current" class="sortable-th">Current</th>
+                                            <th data-sort-table="sector-analysis" data-sort-key="pnl" class="sortable-th">P&amp;L</th>
+                                            <th data-sort-table="sector-analysis" data-sort-key="pnl_pct" class="sortable-th">P&amp;L%</th>
+                                            <th data-sort-table="sector-analysis" data-sort-key="allocation" class="sortable-th">Weight%</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="perf-sector-tbody">
+                                        <tr><td colspan="6" class="placeholder">Login to see analysis</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stock Analysis & Suggestions -->
+                    <div style="margin-top:24px;">
+                        <h4 style="font-size:15px;font-weight:700;color:#1a237e;margin-bottom:12px;">Stock Analysis &amp; Suggestions</h4>
+                        <div class="table-wrapper">
+                            <table class="data-table" id="perf-suggestions-table">
+                                <thead>
+                                    <tr>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="stock_name" class="sortable-th">Stock</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="sector" class="sortable-th">Sector</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="category" class="sortable-th">Category</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="pnl" class="sortable-th">P&amp;L</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="pnl_pct" class="sortable-th">P&amp;L%</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="current_value" class="sortable-th">Value</th>
+                                        <th data-sort-table="stock-suggestions" data-sort-key="action" class="sortable-th">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="perf-suggestions-tbody">
+                                    <tr><td colspan="7" class="placeholder">Login to see analysis</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Rebalancing Recommendations -->
+                    <div id="perf-rebalance-panel" class="perf-rebalance-panel" style="margin-top:20px;display:none;">
+                        <h4>Rebalancing Recommendations</h4>
+                        <div id="perf-rebalance-content"></div>
+                    </div>
+                </div>
+
+                <!-- Orders Table -->
+                <div class="orders-container" id="orders-subsection" style="margin-top: 30px;">
+                    <h3 style="font-size:17px;font-weight:700;color:#1a237e;margin-bottom:12px;">Recent Orders</h3>
+                    <div id="orders-table-container" class="table-wrapper">
+                        <table class="data-table" id="orders-table">
+                            <thead>
+                                <tr>
+                                    <th data-sort-table="orders" data-sort-key="order_id" class="sortable-th">Order ID</th>
+                                    <th data-sort-table="orders" data-sort-key="stock_name" class="sortable-th">Stock</th>
+                                    <th data-sort-table="orders" data-sort-key="transaction_type" class="sortable-th">Side</th>
+                                    <th data-sort-table="orders" data-sort-key="order_type" class="sortable-th">Type</th>
+                                    <th data-sort-table="orders" data-sort-key="quantity" class="sortable-th">Qty</th>
+                                    <th data-sort-table="orders" data-sort-key="filled_quantity" class="sortable-th">Filled</th>
+                                    <th data-sort-table="orders" data-sort-key="price" class="sortable-th">Price</th>
+                                    <th data-sort-table="orders" data-sort-key="average_price" class="sortable-th">Avg</th>
+                                    <th data-sort-table="orders" data-sort-key="product" class="sortable-th">Product</th>
+                                    <th data-sort-table="orders" data-sort-key="order_date" class="sortable-th">Date</th>
+                                    <th data-sort-table="orders" data-sort-key="status" class="sortable-th">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-tbody">
+                                <tr>
+                                    <td colspan="11" class="placeholder">No orders</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section main-section" id="main-section">
+                <div class="section-header">
+                    <h2>Main Section</h2>
+                </div>
+                <div class="main-section-grid">
+                    <div class="main-col">
+                        <div class="main-card">
+                            <h3>Portfolio Snapshot</h3>
+                            <div class="main-snapshot-grid">
+                                <div class="snapshot-pill"><span>Total Value</span><strong id="main-total-value">₹0</strong></div>
+                                <div class="snapshot-pill"><span>Invested</span><strong id="main-invested">₹0</strong></div>
+                                <div class="snapshot-pill"><span>Cash Available</span><strong id="main-cash">₹0</strong></div>
+                                <div class="snapshot-pill"><span>Total P&L</span><strong id="main-total-pnl">₹0</strong></div>
+                            </div>
+                        </div>
+
+                        <!-- Scanner button removed as per new UI requirements -->
+                    </div>
+
+                    <div class="main-col">
+                        <div class="main-card">
+                            <h3>Tickertape Insights</h3>
+                            <div id="tickertape-insights" class="tickertape-insights">Select any position row to load detailed insights.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Trade Modal -->
+            <div id="trade-modal" class="modal" style="display: none;">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Place New Order</h2>
+                        <button class="modal-close" onclick="document.getElementById('trade-modal').style.display='none';">&times;</button>
+                    </div>
+                    
+                    <form id="trade-form" class="trade-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="order-symbol">Symbol *</label>
+                                <input type="text" id="order-symbol" required placeholder="e.g., RELIANCE, TCS" style="text-transform: uppercase;">
+                            </div>
+                            <div class="form-group">
+                                <label for="order-side">Side *</label>
+                                <select id="order-side" required>
+                                    <option value="">Select Side</option>
+                                    <option value="BUY">BUY</option>
+                                    <option value="SELL">SELL</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="order-type">Order Type *</label>
+                                <select id="order-type" required>
+                                    <option value="LIMIT">LIMIT</option>
+                                    <option value="MARKET">MARKET</option>
+                                    <option value="STOP_LOSS">STOP LOSS</option>
+                                    <option value="STOP_LOSS_MARKET">STOP LOSS MARKET</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="order-exchange">Exchange *</label>
+                                <select id="order-exchange" required>
+                                    <option value="NSE" selected>NSE</option>
+                                    <option value="BSE">BSE</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="order-quantity">Quantity *</label>
+                                <input type="number" id="order-quantity" required min="1" max="100000" placeholder="Number of shares">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="order-price">Price *</label>
+                                <input type="number" id="order-price" min="0" step="0.01" placeholder="Order price">
+                            </div>
+                            <div class="form-group">
+                                <label for="order-trigger-price">Trigger Price (SL Only)</label>
+                                <input type="number" id="order-trigger-price" min="0" step="0.01" placeholder="Trigger price">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group" style="flex: 1;">
+                                <label for="order-comments">Comments</label>
+                                <input type="text" id="order-comments" placeholder="Order notes (optional)">
+                            </div>
+                        </div>
+
+                        <!-- Risk Analysis -->
+                        <div class="risk-analysis-box" id="risk-analysis-box" style="display: none; background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 15px 0;">
+                            <h4>Risk Analysis</h4>
+                            <div id="risk-analysis-content" style="font-size: 12px; line-height: 1.6;">
+                                <!-- Will be populated by JavaScript -->
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-success" id="submit-order-btn">Place Order</button>
+                            <button type="button" class="btn btn-secondary" onclick="document.getElementById('trade-modal').style.display='none';">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Stock Analysis Section -->
+            <section class="section stock-analysis-section">
+                <div class="section-header">
+                    <h2>📈 Stock Analysis</h2>
+                </div>
+                
+                <div class="stock-analysis">
+                    <input type="text" id="stock-search" class="search-input" placeholder="Enter stock symbol (e.g., RELIANCE, TCS, INFY)...">
+                    
+                    <!-- Recommendations section removed as per new UI requirements -->
+                    
+                    <div class="indicator-card">
+                        <div class="indicator-name">MACD</div>
+                        <div class="indicator-value" id="macd-value">--</div>
+                        <div class="indicator-signal" id="macd-signal">Neutral</div>
+                    </div>
+                    
+                    <div class="indicator-card">
+                        <div class="indicator-name">Bollinger Bands</div>
+                        <div class="indicator-value" id="bb-value">--</div>
+                        <div class="indicator-signal" id="bb-signal">Neutral</div>
+                    </div>
+                    
+                    <div class="indicator-card">
+                        <div class="indicator-name">Stochastic</div>
+                        <div class="indicator-value" id="stoch-value">--</div>
+                        <div class="indicator-signal" id="stoch-signal">Neutral</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Alerts Section -->
+            <section class="section alerts-section">
+                <div class="section-header">
+                    <h2>🔔 Alerts & Notifications</h2>
+                </div>
+                
+                <div id="alerts-list" class="alerts-list">
+                    <div class="placeholder">No active alerts</div>
+                </div>
+            </section>
+        </main>
+
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2026 Zerodha Trading Agent | Phase 3 - Dashboard | <a href="#" id="docs-link">Documentation</a></p>
+        </footer>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loading-spinner" class="spinner" style="display: none;">
+        <div class="spinner-content">
+            <div class="spinner-ring"></div>
+            <p>Loading...</p>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ===== Wishlist Panel ===== -->
+    <div id="wl-fab" title="Wishlists" onclick="toggleWishlistPanel()" style="position:fixed;bottom:28px;right:28px;z-index:9000;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(21,101,192,.45);font-size:22px;user-select:none;">&#x2605;</div>
+
+    <div id="wl-panel" style="position:fixed;bottom:90px;right:28px;z-index:8999;width:320px;max-height:560px;background:#fff;border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden;border:1px solid #e0e0e0;">
+      <div style="background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-weight:700;font-size:15px;">&#x2605; Zerodha Wishlists</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button onclick="loadWishlists()" title="Refresh" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px;">&#x21bb;</button>
+          <button onclick="toggleWishlistPanel()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px;">&#x2715;</button>
+        </div>
+      </div>
+      <div id="wl-tabs" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px;border-bottom:1px solid #e0e0e0;background:#f5f7fa;"></div>
+      <div id="wl-body" style="overflow-y:auto;flex:1;padding:10px 12px;"><div style="text-align:center;color:#888;padding:30px 0;">Loading wishlists...</div></div>
+    </div>
+
+    <script>
+    (function(){
+      let _wlData = [];
+      let _wlActive = 0;
+
+      window.toggleWishlistPanel = function() {
+        var p = document.getElementById('wl-panel');
+        if (p.style.display === 'none' || p.style.display === '') {
+          p.style.display = 'flex';
+          if (!_wlData.length) loadWishlists();
+        } else {
+          p.style.display = 'none';
+        }
+      };
+
+      window.loadWishlists = function() {
+        document.getElementById('wl-body').innerHTML = '<div style="text-align:center;color:#888;padding:30px 0;">Loading...</div>';
+        fetch('/api/zerodha/wishlists')
+          .then(r => r.json())
+          .then(d => {
+            if (d.status !== 'success') { showWlError(d.message); return; }
+            _wlData = d.data || [];
+            if (!_wlData.length) { showWlError('No wishlists found'); return; }
+            renderWlTabs();
+          })
+          .catch(e => showWlError('Network error: ' + e.message));
+      };
+
+      function showWlError(msg) {
+        var isLoginNeeded = msg && msg.toLowerCase().indexOf('log in') !== -1;
+        var html = '<div style="text-align:center;padding:20px 16px;">';
+        html += '<div style="font-size:28px;margin-bottom:10px;">⭐</div>';
+        html += '<div style="color:#555;font-size:13px;margin-bottom:14px;">' + (isLoginNeeded ? 'Login to Zerodha to see your wishlists' : msg) + '</div>';
+        if (isLoginNeeded) {
+          html += '<button onclick="document.getElementById(\'wl-panel\').style.display=\'none\';document.getElementById(\'auth-banner\').style.display=\'block\';document.getElementById(\'auth-banner\').scrollIntoView({behavior:\'smooth\'});" style="background:#1565c0;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;">🔑 Login Now</button>';
+        }
+        html += '</div>';
+        document.getElementById('wl-body').innerHTML = html;
+        document.getElementById('wl-tabs').innerHTML = '';
+      }
+
+      function renderWlTabs() {
+        var tabs = document.getElementById('wl-tabs');
+        tabs.innerHTML = _wlData.map((wl, i) =>
+          '<button onclick="switchWlTab(' + i + ')" id="wl-tab-' + i + '" style="padding:5px 12px;border-radius:20px;border:1px solid ' + (i===_wlActive?'#1565c0':'#ccc') + ';background:' + (i===_wlActive?'#1565c0':'#fff') + ';color:' + (i===_wlActive?'#fff':'#333') + ';cursor:pointer;font-size:12px;font-weight:600;">' + wl.name + '</button>'
+        ).join('');
+        renderWlItems(_wlActive);
+      }
+
+      window.switchWlTab = function(idx) {
+        _wlActive = idx;
+        renderWlTabs();
+      };
+
+      function renderWlItems(idx) {
+        var wl = _wlData[idx];
+        var body = document.getElementById('wl-body');
+        if (!wl || !wl.items.length) {
+          body.innerHTML = '<div style="text-align:center;color:#888;padding:20px;font-size:13px;">No items in this wishlist</div>';
+          return;
+        }
+        body.innerHTML = wl.items.map(it => {
+          var chg = it.change_pct || 0;
+          var color = chg >= 0 ? '#2e7d32' : '#c62828';
+          var sign = chg >= 0 ? '+' : '';
+          var safeSymbol = (it.symbol || '').replace(/[<>"'&]/g, function(c) { return {'<':'&lt;', '>':'&gt;', '"':'&quot;', "'":"&#39;", '&':'&amp;'}[c]; });
+          var safeExchange = (it.exchange || '').replace(/[<>"'&]/g, function(c) { return {'<':'&lt;', '>':'&gt;', '"':'&quot;', "'":"&#39;", '&':'&amp;'}[c]; });
+          return '<div onclick="wlGoToStock(\'' + encodeURIComponent(safeSymbol) + '\')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #f0f0f0;cursor:pointer;border-radius:6px;" onmouseover="this.style.background=\'#f0f4ff\'" onmouseout="this.style.background=\'\'">'
+            + '<div><div style="font-weight:700;font-size:13px;color:#212121;">' + safeSymbol + '</div><div style="font-size:11px;color:#888;">' + safeExchange + '</div></div>'
+            + '<div style="text-align:right;"><div style="font-weight:700;font-size:13px;">₹' + (it.ltp ? it.ltp.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}) : '--') + '</div>'
+            + '<div style="font-size:11px;color:' + color + ';font-weight:600;">' + sign + chg.toFixed(2) + '%</div></div>'
+            + '</div>';
+        }).join('');
+      }
+
+      window.wlGoToStock = function(symbol) {
+        window.location.href = '/stock-analysis?symbol=' + symbol;
+      };
+    })();
+    </script>
+
+    <!-- Socket.IO client library -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.js"></script>
+    <!-- Charts library -->
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <!-- Trade execution module -->
+    <script src="{{ url_for('static', filename='js/trade.js') }}"></script>
+    <!-- Dashboard main script -->
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
+
+</body>
+</html>

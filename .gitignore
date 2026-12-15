@@ -7,7 +7,7 @@
 .encryption_key           # NEVER COMMIT - Decrypts all credentials!
 .encryption_key
 .env.encrypted.backup     # Backup of encrypted credentials
-api_keys.txt              # API keys file
+api_keys.txt
 data/session_cookies.json # Session tokens - NEVER COMMIT
 secrets.json              # Secrets configuration
 secrets.json
@@ -61,6 +61,8 @@ logs/
 
 # Data
 data/
+!static/data/
+!static/data/*.json
 *.db
 *.sqlite
 *.sqlite3

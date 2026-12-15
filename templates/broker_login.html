@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Broker Login — Zerodha Trading Agent</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0a0e17;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+        .card{background:#131722;border:1px solid #1e2433;border-radius:16px;padding:40px 36px;width:100%;max-width:460px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+
+        .steps{display:flex;gap:0;justify-content:center;margin-bottom:28px}
+        .st{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#4a4f5e}
+        .st .dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:#1e2433;color:#6b7280}
+        .st.done .dot{background:#2e7d32;color:#fff}
+        .st.active .dot{background:#1a73e8;color:#fff}
+        .st.active{color:#e0e0e0}
+        .st + .st::before{content:'';display:block;width:30px;height:2px;background:#1e2433;margin:0 6px;flex-shrink:0}
+        .st.done + .st::before{background:#2e7d32}
+
+        .hdr{text-align:center;margin-bottom:24px}
+        .hdr h1{font-size:20px;color:#fff;font-weight:700}
+        .hdr .broker-badge{display:inline-block;background:#1a73e8;color:#fff;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:600;margin-top:8px}
+
+        .form-group{margin-bottom:16px}
+        .form-label{display:block;font-size:12px;font-weight:600;color:#8a8f9e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+        .form-input{width:100%;padding:13px 14px;background:#0d1017;border:1px solid #2a2f3e;border-radius:8px;color:#fff;font-size:15px;outline:none;transition:border .2s}
+        .form-input:focus{border-color:#1a73e8}
+        .form-input::placeholder{color:#4a4f5e}
+
+        .btn-row{margin-top:24px;display:flex;gap:10px}
+        .btn{flex:1;padding:13px 0;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:all .2s;text-align:center}
+        .btn-primary{background:#1a73e8;color:#fff}
+        .btn-primary:hover{background:#1565c0}
+        .btn-primary:disabled{background:#1e2433;color:#555;cursor:not-allowed}
+        .btn-outline{background:transparent;border:1px solid #2a2f3e;color:#8a8f9e}
+        .btn-outline:hover{border-color:#1a73e8;color:#1a73e8}
+
+        .msg{padding:12px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+        .msg.error{display:block;background:rgba(198,40,40,.15);border:1px solid #c62828;color:#ef5350}
+        .msg.success{display:block;background:rgba(46,125,50,.15);border:1px solid #2e7d32;color:#66bb6a}
+        .msg.info{display:block;background:rgba(26,115,232,.12);border:1px solid #1a73e8;color:#64b5f6}
+        .msg.warning{display:block;background:rgba(230,81,0,.12);border:1px solid #e65100;color:#ffb74d}
+
+        .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;margin-right:6px;vertical-align:middle}
+        @keyframes spin{to{transform:rotate(360deg)}}
+
+        .field-hint{font-size:12px;color:#6b7280;margin-top:4px}
+
+        .otp-row{display:flex;gap:8px;align-items:stretch}
+        .otp-row .form-input{flex:1}
+        .btn-send-otp{white-space:nowrap;padding:0 16px;background:#1a73e8;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;min-width:100px}
+        .btn-send-otp:hover{background:#1565c0}
+        .btn-send-otp:disabled{background:#1e2433;color:#555;cursor:not-allowed}
+        .otp-timer{font-size:11px;color:#6b7280;margin-top:4px}
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="steps">
+        <div class="st done"><span class="dot">✓</span> Login</div>
+        <div class="st done"><span class="dot">✓</span> Broker</div>
+        <div class="st active"><span class="dot">3</span> Connect</div>
+    </div>
+
+    <div class="hdr">
+        <h1>Connect Your Broker</h1>
+        <div class="broker-badge" id="broker-name">Loading…</div>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <!-- Dynamic form — fields rendered by JS based on broker -->
+    <div id="dynamic-form"></div>
+
+    <div class="btn-row">
+        <button class="btn btn-outline" id="btn-back">← Back</button>
+        <button class="btn btn-primary" id="btn-login">Login to Broker</button>
+    </div>
+</div>
+
+<script>
+(function(){
+    const $ = s => document.querySelector(s);
+    let broker = '';
+    let brokerInfo = null;
+    let fieldDefs = [];
+    const query = new URLSearchParams(window.location.search);
+
+    /* ── Field metadata: label, placeholder, input type, hint, sendOtp ── */
+    const FIELD_META = {
+        user_id:    {label:'User ID',     placeholder:'e.g. AB1234',    type:'text',     hint:'', autocomplete:'username'},
+        client_id:  {label:'Client ID',   placeholder:'e.g. D12345',    type:'text',     hint:'', autocomplete:'username'},
+        password:   {label:'Password',    placeholder:'Your password',   type:'password', hint:'', autocomplete:'current-password'},
+        totp:       {label:'TOTP Code',   placeholder:'6-digit code',    type:'text',     hint:'From your authenticator app (Google Authenticator / Authy)', maxlength:'6', inputmode:'numeric', autocomplete:'one-time-code'},
+        otp:        {label:'OTP',         placeholder:'Enter 6-digit OTP', type:'text', hint:'', maxlength:'6', inputmode:'numeric', autocomplete:'one-time-code', sendOtp:true},
+        pin:        {label:'PIN',         placeholder:'Trading PIN',     type:'password', hint:'', maxlength:'6', inputmode:'numeric'},
+        dob:        {label:'Date of Birth', placeholder:'DD/MM/YYYY',    type:'text',     hint:'As registered with broker', maxlength:'10'},
+        pan:        {label:'PAN Number',  placeholder:'ABCDE1234F',      type:'text',     hint:'', maxlength:'10'},
+        api_key:    {label:'API Key',     placeholder:'Your API key',    type:'text',     hint:'From broker developer console'},
+        api_secret: {label:'API Secret',  placeholder:'Your API secret', type:'password', hint:'From broker developer console'},
+        mpin:       {label:'MPIN',        placeholder:'6-digit MPIN',    type:'password', hint:'', maxlength:'6', inputmode:'numeric'},
+        security_answer: {label:'Security Answer', placeholder:'Your answer', type:'text', hint:''},
+    };
+
+    let otpTimers = {};  // track cooldown timers per field
+
+    function setMsg(text, type){
+        const m = $('#msg'); m.className = 'msg';
+        if(text){ m.textContent = text; m.classList.add(type || 'error'); }
+    }
+
+    function setLoading(btn, on){
+        if(on){ btn.disabled = true; btn._h = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>Connecting…'; }
+        else { btn.disabled = false; btn.innerHTML = btn._h || btn.textContent; }
+    }
+
+    async function completePaytmCallback(){
+        const requestToken = query.get('request_token');
+        const state = query.get('state') || '';
+        if(!requestToken){
+            return false;
+        }
+
+        setMsg('Completing Paytm Money authentication…', 'info');
+        setLoading($('#btn-login'), true);
+
+        try{
+            const res = await fetch('/api/auth/broker-login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                cache: 'no-store',
+                body: JSON.stringify({ request_token: requestToken, state })
+            });
+            const data = await res.json();
+            setLoading($('#btn-login'), false);
+
+            if(data.status === 'success'){
+                setMsg(data.message, 'success');
+                window.history.replaceState({}, document.title, '/broker-login');
+                setTimeout(() => { window.location.href = data.next || '/'; }, 600);
+            } else {
+                setMsg(data.message || 'Paytm Money authentication failed.', 'error');
+            }
+        }catch(e){
+            setLoading($('#btn-login'), false);
+            setMsg('Could not complete Paytm Money authentication.', 'error');
+        }
+
+        return true;
+    }
+
+    function buildForm(fields){
+        const container = $('#dynamic-form');
+        container.innerHTML = '';
+        fieldDefs = fields;
+
+        fields.forEach(fieldId => {
+            const meta = FIELD_META[fieldId] || {label: fieldId.replace(/_/g,' ').toUpperCase(), placeholder:'', type:'text', hint:''};
+            const grp = document.createElement('div');
+            grp.className = 'form-group';
+            grp.id = 'grp-' + fieldId;
+
+            const lbl = document.createElement('label');
+            lbl.className = 'form-label';
+            lbl.textContent = meta.label;
+
+            const inp = document.createElement('input');
+            inp.className = 'form-input';
+            inp.id = 'inp-' + fieldId;
+            inp.type = meta.type || 'text';
+            inp.placeholder = meta.placeholder || '';
+            if(meta.maxlength) inp.maxLength = meta.maxlength;
+            if(meta.inputmode) inp.inputMode = meta.inputmode;
+            if(meta.autocomplete) inp.autocomplete = meta.autocomplete;
+
+            inp.addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+
+            // Digit-only enforcement for numeric codes
+            if(meta.inputmode === 'numeric'){
+                inp.addEventListener('input', () => {
+                    inp.value = inp.value.replace(/\D/g, '').slice(0, parseInt(meta.maxlength) || 10);
+                });
+            }
+
+            grp.appendChild(lbl);
+
+            if(meta.sendOtp){
+                // Wrap input + Send OTP button in a row
+                const row = document.createElement('div');
+                row.className = 'otp-row';
+                row.appendChild(inp);
+
+                const sendBtn = document.createElement('button');
+                sendBtn.type = 'button';
+                sendBtn.className = 'btn-send-otp';
+                sendBtn.id = 'btn-send-otp-' + fieldId;
+                sendBtn.textContent = 'Send OTP';
+                sendBtn.addEventListener('click', () => sendBrokerOtp(fieldId));
+                row.appendChild(sendBtn);
+
+                grp.appendChild(row);
+
+                // Timer display
+                const timerDiv = document.createElement('div');
+                timerDiv.className = 'otp-timer';
+                timerDiv.id = 'otp-timer-' + fieldId;
+                grp.appendChild(timerDiv);
+
+                // Hint below timer
+                const hint = document.createElement('div');
+                hint.className = 'field-hint';
+                hint.textContent = 'Click Send OTP to receive code on your registered mobile/email';
+                hint.id = 'hint-' + fieldId;
+                grp.appendChild(hint);
+            } else {
+                grp.appendChild(inp);
+
+                if(meta.hint){
+                    const hint = document.createElement('div');
+                    hint.className = 'field-hint';
+                    hint.textContent = meta.hint;
+                    grp.appendChild(hint);
+                }
+            }
+
+            container.appendChild(grp);
+        });
+    }
+
+    async function init(){
+        try{
+            const res = await fetch('/api/auth/session', { cache: 'no-store' });
+            const data = await res.json();
+            broker = data.broker || '';
+            if(!broker){ window.location.href = '/broker-select'; return; }
+
+            const bRes = await fetch('/api/auth/brokers', { cache: 'no-store' });
+            const bData = await bRes.json();
+            brokerInfo = (bData.data || []).find(b => b.id === broker);
+
+            $('#broker-name').textContent = brokerInfo ? brokerInfo.name : broker;
+
+            // Build form dynamically from broker's login_fields
+            const fields = brokerInfo ? brokerInfo.login_fields : ['user_id', 'password'];
+            buildForm(fields);
+
+            if(broker === 'paytm_money'){
+                $('#btn-login').textContent = 'Continue to Paytm Money';
+                setMsg('You will be redirected to Paytm Money to sign in. After approval, you will return here automatically.', 'info');
+                await completePaytmCallback();
+            }
+
+            // Focus first input
+            const first = $('#dynamic-form input');
+            if(first) first.focus();
+        }catch(e){
+            setMsg('Failed to load broker info', 'error');
+        }
+    }
+
+    async function sendBrokerOtp(fieldId){
+        const btn = document.getElementById('btn-send-otp-' + fieldId);
+        const timerDiv = document.getElementById('otp-timer-' + fieldId);
+        const hintDiv = document.getElementById('hint-' + fieldId);
+        if(!btn || btn.disabled) return;
+
+        // Collect user_id / client_id so backend knows who to send OTP to
+        const userId = (document.getElementById('inp-user_id') || {}).value || '';
+        const clientId = (document.getElementById('inp-client_id') || {}).value || '';
+        const identifier = userId.trim() || clientId.trim();
+
+        if(!identifier){
+            setMsg('Please enter your User ID / Client ID first', 'error');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        setMsg('');
+
+        try{
+            const res = await fetch('/api/auth/send-broker-otp', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                cache: 'no-store',
+                body: JSON.stringify({ broker: broker, user_id: identifier, field: fieldId })
+            });
+            const data = await res.json();
+
+            if(data.status === 'success'){
+                setMsg(data.message, 'success');
+                if(hintDiv) hintDiv.textContent = 'OTP sent! Check your registered mobile/email';
+
+                // Show dev OTP hint if available
+                if(data.dev_otp){
+                    if(hintDiv) hintDiv.textContent = 'Dev OTP: ' + data.dev_otp;
+                }
+
+                // Start 30s cooldown
+                let seconds = 30;
+                btn.textContent = 'Resend (' + seconds + 's)';
+                if(timerDiv) timerDiv.textContent = '';
+                if(otpTimers[fieldId]) clearInterval(otpTimers[fieldId]);
+                otpTimers[fieldId] = setInterval(() => {
+                    seconds--;
+                    if(seconds <= 0){
+                        clearInterval(otpTimers[fieldId]);
+                        btn.disabled = false;
+                        btn.textContent = 'Resend OTP';
+                        if(timerDiv) timerDiv.textContent = '';
+                    } else {
+                        btn.textContent = 'Resend (' + seconds + 's)';
+                    }
+                }, 1000);
+
+                // Focus the OTP input
+                const inp = document.getElementById('inp-' + fieldId);
+                if(inp) inp.focus();
+            } else {
+                setMsg(data.message, 'error');
+                btn.disabled = false;
+                btn.textContent = 'Send OTP';
+            }
+        }catch(e){
+            setMsg('Failed to send OTP. Please retry.', 'error');
+            btn.disabled = false;
+            btn.textContent = 'Send OTP';
+        }
+    }
+
+    async function doLogin(){
+        if(broker === 'paytm_money'){
+            setLoading($('#btn-login'), true);
+            setMsg('');
+
+            try{
+                const res = await fetch('/api/auth/broker-login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    cache: 'no-store',
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                setLoading($('#btn-login'), false);
+
+                if(data.status === 'need_login' && data.login_url){
+                    window.location.href = data.login_url;
+                    return;
+                }
+
+                setMsg(data.message || 'Unable to start Paytm Money login.', 'error');
+            }catch(e){
+                setLoading($('#btn-login'), false);
+                setMsg('Network error. Please retry.', 'error');
+            }
+            return;
+        }
+
+        // Collect all field values
+        const payload = {};
+        let missing = false;
+        fieldDefs.forEach(fieldId => {
+            const inp = document.getElementById('inp-' + fieldId);
+            const val = inp ? inp.value.trim() : '';
+            payload[fieldId] = val;
+
+            // user_id/client_id and password are always required; others may be optional initially (e.g. TOTP)
+            if((fieldId === 'user_id' || fieldId === 'client_id' || fieldId === 'password') && !val){
+                missing = true;
+            }
+        });
+
+        if(missing){
+            setMsg('Please fill in all required fields', 'error');
+            return;
+        }
+
+        setLoading($('#btn-login'), true);
+        setMsg('');
+
+        try{
+            const res = await fetch('/api/auth/broker-login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            setLoading($('#btn-login'), false);
+
+            if(data.status === 'need_totp' || data.status === 'need_otp'){
+                // Server says 2FA needed — show/highlight the relevant field
+                const twofa_field = data.field || 'totp';
+                setMsg(data.message, 'info');
+                const tfInp = document.getElementById('inp-' + twofa_field);
+                if(tfInp){
+                    tfInp.closest('.form-group').style.display = 'block';
+                    tfInp.focus();
+                } else {
+                    // Dynamically add the 2FA field if not in the original list
+                    if(!fieldDefs.includes(twofa_field)){
+                        fieldDefs.push(twofa_field);
+                        buildForm(fieldDefs);
+                        // Re-fill existing values
+                        Object.entries(payload).forEach(([k,v]) => {
+                            const el = document.getElementById('inp-' + k);
+                            if(el) el.value = v;
+                        });
+                        const newInp = document.getElementById('inp-' + twofa_field);
+                        if(newInp) newInp.focus();
+                    }
+                }
+                return;
+            }
+
+            if(data.status === 'success'){
+                setMsg(data.message, 'success');
+                setTimeout(() => { window.location.href = data.next || '/'; }, 600);
+            } else {
+                setMsg(data.message, 'error');
+            }
+        }catch(e){
+            setLoading($('#btn-login'), false);
+            setMsg('Network error. Please retry.', 'error');
+        }
+    }
+
+    $('#btn-login').addEventListener('click', doLogin);
+    $('#btn-back').addEventListener('click', () => { window.location.href = '/broker-select'; });
+
+    init();
+})();
+</script>
+</body>
+</html>

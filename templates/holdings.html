@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Holdings & Positions — Zerodha Algo</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        .header {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: #1a237e;
+            margin-bottom: 8px;
+        }
+
+        .header-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            flex: 1;
+        }
+
+        .stat-box {
+            padding: 12px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-label { font-size: 11px; color: #888; font-weight: 600; text-transform: uppercase; }
+        .stat-value { font-size: 18px; font-weight: 700; color: #1a237e; margin-top: 4px; }
+        .stat-value.positive { color: #2e7d32; }
+        .stat-value.negative { color: #c62828; }
+
+        .btn-back {
+            padding: 10px 20px;
+            background: #1a237e;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-back:hover { background: #0d1a66; transform: translateY(-2px); }
+
+        .table-wrapper {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: white;
+            font-size: 18px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: #f5f5f5;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        th {
+            padding: 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #1a237e;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #e0e0e0;
+            transition: background 0.2s;
+        }
+
+        tbody tr:hover { background: #f9f9f9; }
+
+        td {
+            padding: 16px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .stock-symbol {
+            font-weight: 700;
+            color: #1a237e;
+            font-size: 16px;
+        }
+
+        .stock-type {
+            display: inline-block;
+            padding: 4px 8px;
+            background: #e3f2fd;
+            color: #1565c0;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .positive { color: #2e7d32; font-weight: 600; }
+        .negative { color: #c62828; font-weight: 600; }
+        .neutral { color: #e65100; font-weight: 600; }
+
+        .amount-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .arrow {
+            font-size: 18px;
+        }
+
+        .order-value-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 1024px) {
+            table { font-size: 12px; }
+            td, th { padding: 12px; }
+            .header { flex-direction: column; text-align: center; }
+            .header-stats { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 600px) {
+            .header { flex-direction: column; }
+            table { font-size: 11px; }
+            td, th { padding: 8px; }
+            .stock-symbol { font-size: 14px; }
+        }
+
+        .error-msg {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            color: #c62828;
+            text-align: center;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>📊 Holdings & Positions</h1>
+                <p style="color:#888;font-size:13px;margin-top:4px;">All stocks with current market value, P&L, and changes</p>
+            </div>
+            <a href="/" class="btn-back">← Back to Dashboard</a>
+        </div>
+
+        <!-- Stats -->
+        <div class="header-stats" id="stats-container" style="margin-bottom:24px;background:white;padding:24px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+            <div class="stat-box">
+                <div class="stat-label">Total Stocks</div>
+                <div class="stat-value" id="stat-count">—</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Total Invested</div>
+                <div class="stat-value" id="stat-invested">—</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Current Value</div>
+                <div class="stat-value" id="stat-current">—</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Net P&L</div>
+                <div class="stat-value" id="stat-pnl">—</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">P&L %</div>
+                <div class="stat-value" id="stat-pnl-pct">—</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Today's Change</div>
+                <div class="stat-value" id="stat-day-change">—</div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-wrapper">
+            <div id="loading" class="loading">Loading holdings and positions...</div>
+            <div id="error" style="display:none;" class="error-msg"></div>
+            <table id="holdings-table" style="display:none;">
+                <thead>
+                    <tr>
+                        <th>Stock</th>
+                        <th>Type</th>
+                        <th>Qty</th>
+                        <th>Avg Price</th>
+                        <th>LTP</th>
+                        <th>Invested</th>
+                        <th>Current Value</th>
+                        <th>P&L Amount</th>
+                        <th>P&L %</th>
+                        <th>Day Change %</th>
+                        <th>Day Change Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="holdings-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const fmt = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        const fmtPct = v => v == null ? '—' : (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+
+        async function loadHoldings() {
+            try {
+                const res = await fetch('/api/zerodha/holdings-detailed');
+                const json = await res.json();
+                
+                if (json.status !== 'success') throw new Error(json.message || 'Failed to load');
+                
+                renderHoldings(json.data);
+            } catch (e) {
+                const err = document.getElementById('error');
+                err.textContent = 'Error: ' + e.message;
+                err.style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function renderHoldings(data) {
+            const { stocks, summary } = data;
+
+            // Update stats
+            document.getElementById('stat-count').textContent = summary.total_stocks;
+            document.getElementById('stat-invested').textContent = fmt(summary.total_invested);
+            document.getElementById('stat-current').textContent = fmt(summary.total_current_value);
+            
+            const pnlEl = document.getElementById('stat-pnl');
+            pnlEl.textContent = fmt(summary.total_pnl_amount);
+            pnlEl.className = 'stat-value ' + (summary.total_pnl_amount >= 0 ? 'positive' : 'negative');
+            
+            const pnlPctEl = document.getElementById('stat-pnl-pct');
+            pnlPctEl.textContent = fmtPct(summary.total_pnl_pct);
+            pnlPctEl.className = 'stat-value ' + (summary.total_pnl_pct >= 0 ? 'positive' : 'negative');
+            
+            const dayEl = document.getElementById('stat-day-change');
+            dayEl.textContent = fmtPct(summary.total_day_change_pct);
+            dayEl.className = 'stat-value ' + (summary.total_day_change_pct >= 0 ? 'positive' : 'negative');
+
+            // Render table
+            const tbody = document.getElementById('holdings-tbody');
+            tbody.innerHTML = stocks.map(s => {
+                const pnlCls = s.pnl_amount >= 0 ? 'positive' : 'negative';
+                const dayCls = s.day_change_pct >= 0 ? 'positive' : 'negative';
+                return `<tr>
+                    <td><strong class="stock-symbol">${s.symbol}</strong><span class="stock-type">${s.type}</span></td>
+                    <td>${s.type}</td>
+                    <td>${s.quantity}</td>
+                    <td>${fmt(s.avg_price)}</td>
+                    <td><strong>${fmt(s.ltp)}</strong></td>
+                    <td>${fmt(s.invested)}</td>
+                    <td><strong>${fmt(s.current_value)}</strong></td>
+                    <td class="${pnlCls}"><strong>${fmt(s.pnl_amount)}</strong></td>
+                    <td class="${pnlCls}"><strong>${fmtPct(s.pnl_pct)}</strong></td>
+                    <td class="${dayCls}"><strong>${fmtPct(s.day_change_pct)}</strong></td>
+                    <td class="${dayCls}"><strong>${fmt(s.day_change_amount)}</strong></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('holdings-table').style.display = 'table';
+        }
+
+        document.addEventListener('DOMContentLoaded', loadHoldings);
+    </script>
+</body>
+</html>

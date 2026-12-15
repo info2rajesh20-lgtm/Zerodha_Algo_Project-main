@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equity Explorer - Investment Dashboard</title>
+    <link href="https://fonts.googleapis.com/css?family=Inter:400,600,700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Inter', Arial, sans-serif;
+            background: #f8fafb;
+            color: #222;
+        }
+        .navbar {
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 36px;
+            height: 64px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-logo {
+            font-size: 1.7rem;
+            font-weight: 700;
+            color: #009688;
+            letter-spacing: 1px;
+        }
+        .nav-links {
+            display: flex;
+            gap: 32px;
+        }
+        .nav-link {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #222;
+            text-decoration: none;
+            padding: 6px 0;
+            border-bottom: 2px solid transparent;
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .nav-link.active, .nav-link:hover {
+            color: #ff9800;
+            border-bottom: 2px solid #ff9800;
+        }
+        .ticker-strip {
+            background: #e0f7fa;
+            padding: 8px 0;
+            display: flex;
+            align-items: center;
+            overflow-x: auto;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #009688;
+            gap: 36px;
+        }
+        .ticker-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 120px;
+        }
+        .ticker-symbol {
+            font-weight: 700;
+            color: #222;
+        }
+        .ticker-price.up { color: #43a047; }
+        .ticker-price.down { color: #e53935; }
+        .main {
+            max-width: 900px;
+            margin: 48px auto 0 auto;
+            padding: 0 24px;
+            text-align: center;
+        }
+        .headline {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #009688;
+            margin-bottom: 12px;
+        }
+        .subheading {
+            font-size: 1.25rem;
+            color: #ff9800;
+            font-weight: 600;
+            margin-bottom: 32px;
+        }
+        .cta-btn {
+            background: linear-gradient(90deg, #009688, #ff9800);
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 28px;
+            padding: 16px 44px;
+            margin-bottom: 36px;
+            cursor: pointer;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            transition: background 0.2s, box-shadow 0.2s;
+        }
+        .cta-btn:hover {
+            background: linear-gradient(90deg, #ff9800, #009688);
+            box-shadow: 0 4px 20px rgba(0,150,136,0.10);
+        }
+        .search-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 32px;
+            gap: 0;
+        }
+        .search-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #009688;
+            margin-right: 12px;
+        }
+        .search-input {
+            padding: 12px 18px;
+            border: 2px solid #009688;
+            border-radius: 24px;
+            font-size: 1.1rem;
+            width: 320px;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .search-input:focus {
+            border-color: #ff9800;
+        }
+        .filter-row {
+            display: flex;
+            justify-content: center;
+            gap: 18px;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            background: #fff;
+            color: #009688;
+            border: 2px solid #009688;
+            border-radius: 22px;
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 10px 26px;
+            cursor: pointer;
+            margin-bottom: 8px;
+            transition: background 0.2s, color 0.2s, border 0.2s;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background: #009688;
+            color: #fff;
+            border-color: #ff9800;
+        }
+        .trusted-note {
+            margin-top: 18px;
+            font-size: 1.1rem;
+            color: #888;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+        }
+        @media (max-width: 700px) {
+            .main { margin-top: 24px; }
+            .headline { font-size: 2rem; }
+            .subheading { font-size: 1rem; }
+            .search-input { width: 100%; min-width: 0; }
+            .filter-row { flex-direction: column; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-logo">Equity Explorer</div>
+        <div class="nav-links">
+            <a href="#" class="nav-link active">Home</a>
+            <a href="#" class="nav-link">Portfolio</a>
+            <a href="#" class="nav-link">Insights</a>
+            <a href="#" class="nav-link">Explorer</a>
+            <a href="#" class="nav-link">Global Markets</a>
+            <a href="#" class="nav-link">Account</a>
+        </div>
+    </nav>
+    <div class="ticker-strip" id="ticker-strip">
+        <div class="ticker-item"><span class="ticker-symbol">NIFTY 50</span> <span class="ticker-price up">22,150.35 ▲</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">SENSEX</span> <span class="ticker-price up">73,800.12 ▲</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">NASDAQ</span> <span class="ticker-price down">15,200.45 ▼</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">AAPL</span> <span class="ticker-price up">$195.30 ▲</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">TSLA</span> <span class="ticker-price down">$690.10 ▼</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">HDFCBANK</span> <span class="ticker-price up">₹1,650.00 ▲</span></div>
+        <div class="ticker-item"><span class="ticker-symbol">RELIANCE</span> <span class="ticker-price up">₹2,950.00 ▲</span></div>
+        <!-- Add more as needed -->
+    </div>
+    <main class="main">
+        <div class="headline">Discover smarter investments with Equity Explorer.</div>
+        <div class="subheading">Powerful tools to guide your financial journey.</div>
+        <button class="cta-btn">Start Exploring</button>
+        <div class="search-bar">
+            <span class="search-label">Search for Assets</span>
+            <input class="search-input" type="text" placeholder="e.g. TCS, NIFTY, Apple...">
+        </div>
+        <div class="filter-row">
+            <button class="filter-btn">Growth Leaders</button>
+            <button class="filter-btn">Stability Index</button>
+            <button class="filter-btn">Capital Efficiency</button>
+            <button class="filter-btn">Debt Ratio</button>
+            <button class="filter-btn">Profitability Rank</button>
+        </div>
+        <div class="trusted-note">Trusted by 1M+ investors worldwide.</div>
+    </main>
+</body>
+</html>

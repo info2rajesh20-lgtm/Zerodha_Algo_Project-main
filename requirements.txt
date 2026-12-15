@@ -1,0 +1,48 @@
+﻿# ===== PRODUCTION REQUIREMENTS =====
+# Pinned from pip freeze on Python 3.11.4 (March 2026)
+# Install: pip install -r requirements.txt
+
+# ---- Production WSGI Servers ----
+# Linux (cloud/Docker/VPS):
+gunicorn==25.1.0
+gevent==25.9.1
+gevent-websocket==0.10.1
+# Windows (local):
+waitress==3.0.2
+
+# ---- Web Framework ----
+Flask==3.1.3
+Werkzeug==3.1.6
+Jinja2==3.1.6
+flask-cors==6.0.2
+Flask-RESTful==0.3.10
+Flask-SocketIO==5.6.1
+Flask-Session==0.8.0
+python-socketio==5.16.1
+python-engineio==4.13.1
+
+# ---- Zerodha API ----
+kiteconnect==5.0.1
+
+# ---- Data Science ----
+pandas==3.0.1
+numpy==2.4.3
+scikit-learn==1.8.0
+TA-Lib==0.6.8
+matplotlib==3.11.2
+yfinance==1.8.0
+
+# ---- Database ----
+SQLAlchemy==2.0.48
+
+# ---- HTTP / Utilities ----
+requests==2.32.5
+python-dotenv==1.2.2
+
+# ---- Security ----
+cryptography==46.0.5
+PyJWT==2.12.1
+
+# ---- Async / Cache ----
+celery==5.6.2
+redis==7.3.0

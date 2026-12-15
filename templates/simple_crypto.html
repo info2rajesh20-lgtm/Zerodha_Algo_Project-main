@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Investment Signal Scanner</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body>
+<div class="container mt-5">
+  <h2>Investment Signal Scanner</h2>
+  <div class="row mb-3 align-items-end">
+    <div class="col-md-6 col-8">
+      <label for="investmentType" class="form-label">Select Investment Type:</label>
+      <select id="investmentType" class="form-select">
+        <option value="crypto">Crypto</option>
+        <option value="stock">Stocks</option>
+      </select>
+    </div>
+    <div class="col-md-2 col-4 d-flex align-items-end">
+      <button id="scanBtn" class="btn btn-primary w-100" style="margin-bottom:2px;">Scan</button>
+    </div>
+  </div>
+  <div id="result-table-container" class="mt-4">
+    <div class="alert alert-info">Select an investment type and scan for signals.</div>
+  </div>
+</div>
+<script>
+document.getElementById('scanBtn').addEventListener('click', function() {
+  const type = document.getElementById('investmentType').value;
+  let url = '';
+  if (type === 'crypto') {
+    url = '/api/crypto-demo';
+  } else {
+    url = '/api/asset-pattern-table';
+  }
+  document.getElementById('result-table-container').innerHTML = '<div class="alert alert-info">Scanning...</div>';
+  fetch(url)
+    .then(response => response.json())
+    .then(data => {
+      if (type === 'crypto') {
+        if (data.status !== 'success') {
+          document.getElementById('result-table-container').innerHTML = `<div class='alert alert-danger'>${data.message || 'Failed to load data.'}</div>`;
+          return;
+        }
+        const results = data.data || [];
+        if (!results.length) {
+          document.getElementById('result-table-container').innerHTML = `<div class='alert alert-warning'>No crypto data available.</div>`;
+          return;
+        }
+        let table = `<div class='table-responsive'><table class='table table-bordered table-hover table-dark align-middle' style='font-size: 0.95rem;'><thead class='table-success'><tr>` +
+          `<th>Rank</th><th>Crypto Name</th><th>Symbol</th><th>Price (INR)</th><th>1h Change %</th><th>24h Change %</th><th>Market Cap</th><th>Signal</th><th>Pattern Summary</th><th>Entry</th><th>Exit</th><th>Upside %</th><th>Downside %</th><th>Confidence</th><th>Short-term</th><th>Long-term</th></tr></thead><tbody>`;
+        results.forEach(row => {
+          let signalClass = row.signal === 'BUY' ? 'bg-success text-white' : (row.signal === 'SELL' ? 'bg-danger text-white' : 'bg-secondary text-white');
+          let change1hClass = row.percent_change_1h > 0 ? 'text-success' : (row.percent_change_1h < 0 ? 'text-danger' : '');
+          let change24hClass = row.percent_change_24h > 0 ? 'text-success' : (row.percent_change_24h < 0 ? 'text-danger' : '');
+          table += `<tr>`;
+          table += `<td><b>${row.rank || ''}</b></td>`;
+          table += `<td><b>${row.name || ''}</b></td>`;
+          table += `<td>${row.symbol || ''}</td>`;
+          table += `<td>${row.price_inr !== undefined ? row.price_inr.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td class='${change1hClass}'>${row.percent_change_1h !== undefined ? row.percent_change_1h.toFixed(2) + '%' : ''}</td>`;
+          table += `<td class='${change24hClass}'>${row.percent_change_24h !== undefined ? row.percent_change_24h.toFixed(2) + '%' : ''}</td>`;
+          table += `<td>${row.market_cap !== undefined ? row.market_cap.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }) : ''}</td>`;
+          table += `<td class='${signalClass}'><b>${row.signal || ''}</b></td>`;
+          table += `<td><ul style='padding-left: 1.2em;'>${Array.isArray(row.pattern_summary) ? row.pattern_summary.map(p => `<li>${p}</li>`).join('') : ''}</ul></td>`;
+          table += `<td>${row.entry !== undefined && row.entry !== null ? row.entry.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td>${row.exit !== undefined && row.exit !== null ? row.exit.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td>${row.upside_pct !== undefined && row.upside_pct !== '' ? row.upside_pct + '%' : ''}</td>`;
+          table += `<td>${row.downside_pct !== undefined && row.downside_pct !== '' ? row.downside_pct + '%' : ''}</td>`;
+          table += `<td>${row.confidence || ''}</td>`;
+          table += `<td>${row.short_term || ''}</td>`;
+          table += `<td>${row.long_term || ''}</td>`;
+          table += '</tr>';
+        });
+        table += '</tbody></table></div>';
+        document.getElementById('result-table-container').innerHTML = table;
+      } else {
+        if (data.status !== 'success') {
+          document.getElementById('result-table-container').innerHTML = `<div class='alert alert-danger'>${data.message || 'Failed to load data.'}</div>`;
+          return;
+        }
+        const results = data.data || [];
+        if (!results.length) {
+          document.getElementById('result-table-container').innerHTML = `<div class='alert alert-warning'>No stock data available.</div>`;
+          return;
+        }
+        let table = `<div class='table-responsive'><table class='table table-bordered table-striped'><thead><tr>`;
+        const headers = Object.keys(results[0]);
+        headers.forEach(h => table += `<th>${h.replace(/_/g, ' ').toUpperCase()}</th>`);
+        table += `</tr></thead><tbody>`;
+        results.forEach(row => {
+          table += '<tr>';
+          headers.forEach(h => {
+            let val = row[h];
+            if (typeof val === 'object') val = JSON.stringify(val);
+            table += `<td>${val}</td>`;
+          });
+          table += '</tr>';
+        });
+        table += '</tbody></table></div>';
+        document.getElementById('result-table-container').innerHTML = table;
+      }
+    })
+    .catch(err => {
+      document.getElementById('result-table-container').innerHTML = `<div class='alert alert-danger'>Error: ${err}</div>`;
+    });
+});
+</script>
+</body>
+</html>

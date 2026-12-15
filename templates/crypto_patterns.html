@@ -1,0 +1,105 @@
+{% extends "dashboard.html" %}
+{% block content %}
+<div class="container mt-4">
+  <h2>Top 100 Cryptocurrencies - Pattern Analysis</h2>
+  <div id="crypto-table-container" class="mt-3">
+    <div class="alert alert-info">Loading crypto data...</div>
+  </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  fetch('/api/crypto-demo')
+    .then(response => response.json())
+    .then(data => {
+      if (data.status !== 'success') {
+        document.getElementById('crypto-table-container').innerHTML = `<div class='alert alert-danger'>${data.message || 'Failed to load data.'}</div>`;
+        return;
+      }
+      const results = data.data || [];
+      if (!results.length) {
+        document.getElementById('crypto-table-container').innerHTML = `<div class='alert alert-warning'>No crypto data available.</div>`;
+        return;
+      }
+      // Table headers with sort buttons
+      const columns = [
+        { key: 'rank', label: 'Rank' },
+        { key: 'name', label: 'Crypto Name' },
+        { key: 'symbol', label: 'Symbol' },
+        { key: 'price_inr', label: 'Price (INR)' },
+        { key: 'percent_change_1h', label: '1h Change %' },
+        { key: 'percent_change_24h', label: '24h Change %' },
+        { key: 'market_cap', label: 'Market Cap' },
+        { key: 'signal', label: 'Signal' },
+        { key: 'pattern_summary', label: 'Pattern Summary' },
+        { key: 'entry', label: 'Entry' },
+        { key: 'exit', label: 'Exit' },
+        { key: 'upside_pct', label: 'Upside %' },
+        { key: 'downside_pct', label: 'Downside %' },
+        { key: 'confidence', label: 'Confidence' },
+        { key: 'short_term', label: 'Short-term' },
+        { key: 'long_term', label: 'Long-term' }
+      ];
+      let sortState = { key: 'rank', dir: 'asc' };
+      function renderTable(sortedResults) {
+        let table = `<div class='table-responsive'><table class='table table-bordered table-hover table-dark align-middle' style='font-size: 0.95rem;'><thead class='table-success'><tr>`;
+        columns.forEach(col => {
+          table += `<th style='white-space:nowrap;'>${col.label} <span style='cursor:pointer;' onclick='window.sortCryptoTableBy("${col.key}", "asc")' title='Sort ascending'>&#9650;</span> <span style='cursor:pointer;' onclick='window.sortCryptoTableBy("${col.key}", "desc")' title='Sort descending'>&#9660;</span></th>`;
+        });
+        table += '</tr></thead><tbody>';
+        sortedResults.forEach(row => {
+          let signalClass = row.signal === 'BUY' ? 'bg-success text-white' : (row.signal === 'SELL' ? 'bg-danger text-white' : 'bg-secondary text-white');
+          let change1hClass = row.percent_change_1h > 0 ? 'text-success' : (row.percent_change_1h < 0 ? 'text-danger' : '');
+          let change24hClass = row.percent_change_24h > 0 ? 'text-success' : (row.percent_change_24h < 0 ? 'text-danger' : '');
+          table += `<tr>`;
+          table += `<td><b>${row.rank || ''}</b></td>`;
+          table += `<td><b>${row.name || ''}</b></td>`;
+          table += `<td>${row.symbol || ''}</td>`;
+          table += `<td>${row.price_inr !== undefined ? row.price_inr.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td class='${change1hClass}'>${row.percent_change_1h !== undefined ? row.percent_change_1h.toFixed(2) + '%' : ''}</td>`;
+          table += `<td class='${change24hClass}'>${row.percent_change_24h !== undefined ? row.percent_change_24h.toFixed(2) + '%' : ''}</td>`;
+          table += `<td>${row.market_cap !== undefined ? row.market_cap.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }) : ''}</td>`;
+          table += `<td class='${signalClass}'><b>${row.signal || ''}</b></td>`;
+          table += `<td><ul style='padding-left: 1.2em;'>${Array.isArray(row.pattern_summary) ? row.pattern_summary.map(p => `<li>${p}</li>`).join('') : ''}</ul></td>`;
+          table += `<td>${row.entry !== undefined && row.entry !== null ? row.entry.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td>${row.exit !== undefined && row.exit !== null ? row.exit.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }) : ''}</td>`;
+          table += `<td>${row.upside_pct !== undefined && row.upside_pct !== '' ? row.upside_pct + '%' : ''}</td>`;
+          table += `<td>${row.downside_pct !== undefined && row.downside_pct !== '' ? row.downside_pct + '%' : ''}</td>`;
+          table += `<td>${row.confidence || ''}</td>`;
+          table += `<td>${row.short_term || ''}</td>`;
+          table += `<td>${row.long_term || ''}</td>`;
+          table += '</tr>';
+        });
+        table += '</tbody></table></div>';
+        document.getElementById('crypto-table-container').innerHTML = table;
+      }
+      // Sorting logic
+      window.sortCryptoTableBy = function(key, dir) {
+        sortState = { key, dir };
+        let sorted = [...results].sort((a, b) => {
+          let va = a[key], vb = b[key];
+          // Always sort rank as a number
+          if (key === 'rank') {
+            va = Number(va) || 0;
+            vb = Number(vb) || 0;
+          } else {
+            if (typeof va === 'string') va = va.toLowerCase();
+            if (typeof vb === 'string') vb = vb.toLowerCase();
+            if (va === undefined || va === null) va = '';
+            if (vb === undefined || vb === null) vb = '';
+          }
+          if (va < vb) return dir === 'asc' ? -1 : 1;
+          if (va > vb) return dir === 'asc' ? 1 : -1;
+          return 0;
+        });
+        renderTable(sorted);
+      };
+      // Initial render by rank ascending (numeric)
+      let sortedInit = [...results].sort((a, b) => (Number(a.rank) || 0) - (Number(b.rank) || 0));
+      renderTable(sortedInit);
+    })
+    .catch(err => {
+      document.getElementById('crypto-table-container').innerHTML = `<div class='alert alert-danger'>Error: ${err}</div>`;
+    });
+});
+</script>
+{% endblock %}

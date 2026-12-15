@@ -1,0 +1,45 @@
+{% extends "dashboard.html" %}
+{% block content %}
+<div class="container mt-4">
+  <h2>Combined Stock & Crypto Pattern Analysis</h2>
+  <div id="pattern-table-container" class="mt-3">
+    <div class="alert alert-info">Loading data...</div>
+  </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  fetch('/api/asset-pattern-table')
+    .then(response => response.json())
+    .then(data => {
+      if (data.status !== 'success') {
+        document.getElementById('pattern-table-container').innerHTML = `<div class='alert alert-danger'>${data.message || 'Failed to load data.'}</div>`;
+        return;
+      }
+      const results = data.data || [];
+      if (!results.length) {
+        document.getElementById('pattern-table-container').innerHTML = `<div class='alert alert-warning'>No pattern data available.</div>`;
+        return;
+      }
+      let table = `<div class='table-responsive'><table class='table table-bordered table-striped'><thead><tr>`;
+      // Table headers from first result
+      const headers = Object.keys(results[0]);
+      headers.forEach(h => table += `<th>${h.replace(/_/g, ' ').toUpperCase()}</th>`);
+      table += `</tr></thead><tbody>`;
+      results.forEach(row => {
+        table += '<tr>';
+        headers.forEach(h => {
+          let val = row[h];
+          if (typeof val === 'object') val = JSON.stringify(val);
+          table += `<td>${val}</td>`;
+        });
+        table += '</tr>';
+      });
+      table += '</tbody></table></div>';
+      document.getElementById('pattern-table-container').innerHTML = table;
+    })
+    .catch(err => {
+      document.getElementById('pattern-table-container').innerHTML = `<div class='alert alert-danger'>Error: ${err}</div>`;
+    });
+});
+</script>
+{% endblock %}

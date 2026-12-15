@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Scanners</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .scanner-btn { font-size: 18px; padding: 18px 40px; margin: 40px auto 0 auto; display: block; }
+        .scanner-results { margin-top: 32px; max-width: 900px; margin-left: auto; margin-right: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>Stock Scanners</h1>
+            <a href="/dashboard" class="btn btn-secondary" style="float:right;margin-top:-40px;">&larr; Back to Dashboard</a>
+        </header>
+        <main style="text-align:center;">
+            <button id="multibagger-btn" class="btn btn-primary scanner-btn">🚀 Multibagger</button>
+            <div id="multibagger-results" class="scanner-results"></div>
+        </main>
+    </div>
+    <script>
+    document.getElementById('multibagger-btn').onclick = function() {
+        const btn = this;
+        btn.disabled = true;
+        btn.textContent = 'Scanning...';
+        fetch('/dashboard/api/multibagger-stocks')
+            .then(r => r.json())
+            .then(d => {
+                btn.disabled = false;
+                btn.textContent = '🚀 Multibagger';
+                if (d.status !== 'success' || !d.data || !d.data.length) {
+                    document.getElementById('multibagger-results').innerHTML = '<div class="placeholder">No multibagger stocks found.</div>';
+                    return;
+                }
+                let html = '<table class="data-table"><thead><tr>';
+                html += '<th>Stock</th><th>Price</th><th>Debt/Equity</th><th>Interest Coverage</th><th>Sales Growth</th><th>Profit Growth</th><th>Promoter Holding</th><th>Pledged %</th><th>ROE</th><th>PEG</th>';
+                html += '</tr></thead><tbody>';
+                for (const s of d.data) {
+                    html += `<tr><td>${s.stock_name||s.symbol}</td><td>${s.cmp}</td><td>${s.debt_equity}</td><td>${s.interest_coverage}</td><td>${s.sales_growth}</td><td>${s.profit_growth}</td><td>${s.promoter_holding}</td><td>${s.pledged_pct}</td><td>${s.roe}</td><td>${s.peg}</td></tr>`;
+                }
+                html += '</tbody></table>';
+                document.getElementById('multibagger-results').innerHTML = html;
+            })
+            .catch(e => {
+                btn.disabled = false;
+                btn.textContent = '🚀 Multibagger';
+                document.getElementById('multibagger-results').innerHTML = '<div class="placeholder">Scan failed: ' + e.message + '</div>';
+            });
+    };
+    </script>
+</body>
+</html>
