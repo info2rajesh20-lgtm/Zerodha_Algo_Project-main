@@ -1,0 +1,131 @@
+# Environment variables & Secrets (CRITICAL!)
+.env
+.env.local
+.env.*.local
+.env.encrypted
+.env.encrypted.*
+.encryption_key           # NEVER COMMIT - Decrypts all credentials!
+.encryption_key
+.env.encrypted.backup     # Backup of encrypted credentials
+api_keys.txt              # API keys file
+data/session_cookies.json # Session tokens - NEVER COMMIT
+secrets.json              # Secrets configuration
+secrets.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv/
+.venv*/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Data
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+
+# Cache
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.cache
+
+# OS
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# IDE config
+.vscode/settings.json
+.idea/inspectionProfiles/
+
+# Sensitive data
+*.key
+*.pem
+.secrets/
+
+# Local toolchains / caches (do not commit)
+tools/
+.gradle-home/
+.npm-cache/
+ios_build_bundle.zip
+mobile_source_latest.zip
+key_file_ssh
+key_file_ssh.pub
+
+# Mobile build artifacts (Capacitor)
+*.apk
+*.aab
+*.ipa
+*.xcarchive
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/ios/App/Pods/
+mobile/ios/App/build/
+
+# Testing
+.coverage
+.pytest_cache/
+coverage_html_report/
+
+# Local scratch scripts (not part of the app)
+_test_*.py
+debug_*.py
+test_stocks_final.py
+test_validation.py
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Dependencies
+node_modules/
+venv/
+.venv/
+.eggs/

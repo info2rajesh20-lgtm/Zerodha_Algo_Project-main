@@ -1,0 +1,4 @@
+## CREDENTIALS REMOVED FOR SECURITY ##
+## All credentials are now stored in encrypted .env.encrypted file ##
+## Use: python encrypt_credentials.py to manage credentials ##
+## See ENCRYPTION_SETUP.md for details ##
